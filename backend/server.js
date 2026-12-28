@@ -1,4 +1,4 @@
-const fastify = require('fastify')({ logger: true });
+const fastify = require('fastify')({ logger: require.main === module });
 const cors = require('@fastify/cors');
 const fs = require('fs');
 const path = require('path');
@@ -10,34 +10,52 @@ fastify.register(cors, {
     methods: ['GET', 'POST', 'PUT', 'DELETE']
 });
 
-fastify.register(require('@fastify/jwt'), {
-    secret: 'eij48hur59]80eu5rdsjjw43e9uwjekszcr4u[20389tvhgyn5g'
-})
+const CARTELLA_DATI = process.env.CARTELLA_DATI || __dirname;
 
-const FILE_DATABASE_PRODOTTI = path.join(__dirname, 'prodotti.json');
-const FILE_DATABASE_ORDINI = path.join(__dirname, 'ordini.json');
-const FILE_DATABASE_UTENTI = path.join(__dirname, 'utenti.json');
+function leggiSegretoJWT() {
+    if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+    const fileSegreto = path.join(CARTELLA_DATI, '.segreto-jwt');
+    if (!fs.existsSync(fileSegreto)) {
+        fs.writeFileSync(fileSegreto, crypto.randomBytes(48).toString('hex'), 'utf8');
+    }
+    return fs.readFileSync(fileSegreto, 'utf8').trim();
+}
+
+fastify.register(require('@fastify/jwt'), {
+    secret: leggiSegretoJWT(),
+    sign: { expiresIn: '8h' }
+});
+
+const FILE_DATABASE_PRODOTTI = path.join(CARTELLA_DATI, 'prodotti.json');
+const FILE_DATABASE_ORDINI = path.join(CARTELLA_DATI, 'ordini.json');
+const FILE_DATABASE_UTENTI = path.join(CARTELLA_DATI, 'utenti.json');
+const FILE_DATABASE_CARRELLI = path.join(CARTELLA_DATI, 'carrelli.json');
 
 
 async function verificaTokenJWT(request, reply) {
     try {
-        // 1. Decodifica e valida la firma/scadenza del JWT
         await request.jwtVerify();
-
-        // 2. Controllo sul file utenti.json per verificare che l'utente esista ancora
-        const utenti = leggiUtentiDaFile();
-        const utenteEsistente = utenti.find(u => u.id === request.user.id);
-
-        if (!utenteEsistente) {
-            return reply.code(401).send({ 
-                success: false, 
-                error: "Il tuo account è stato eliminato o non esiste più. Effettua nuovamente il login." 
-            });
-        }
     } catch (err) {
         return reply.code(401).send({ success: false, error: "Token non valido o scaduto. Effettua nuovamente il login."});
     }
+
+    const utente = leggiUtentiDaFile().find(u => u.id === request.user.id && u.email === request.user.email);
+    if (!utente) {
+        return reply.code(401).send({
+            success: false,
+            error: "Il tuo account è stato eliminato o modificato. Effettua nuovamente il login."
+        });
+    }
+    request.user = { id: utente.id, username: utente.username, email: utente.email, isAdmin: utente.isAdmin };
 }
+
+async function verificaAdmin(request, reply) {
+    if (!request.user.isAdmin) {
+        return reply.code(403).send({ success: false, error: "Accesso riservato agli amministratori."});
+    }
+}
+
+const soloAdmin = { preHandler: [verificaTokenJWT, verificaAdmin] };
 
 function leggiUtentiDaFile() {
     try {
@@ -123,7 +141,28 @@ function salvaProdottiSuFile(nuoviProdotti) {
     }
 }
 
-let databaseCarrello = [];
+function leggiCarrelliDaFile() {
+    try {
+        if (!fs.existsSync(FILE_DATABASE_CARRELLI)) return [];
+        return JSON.parse(fs.readFileSync(FILE_DATABASE_CARRELLI, 'utf8'));
+    } catch (error) {
+        console.error("Errore nella lettura del database carrelli JSON:", error);
+        return [];
+    }
+}
+
+function salvaCarrelliSuFile(carrelli) {
+    try {
+        fs.writeFileSync(FILE_DATABASE_CARRELLI, JSON.stringify(carrelli, null, 2), 'utf8');
+    } catch (error) {
+        console.error("Errore nel salvataggio del database carrelli JSON:", error);
+    }
+}
+
+function normalizzaProdotti(prodotti) {
+    const lista = Array.isArray(prodotti) ? prodotti : [prodotti];
+    return lista.map(p => typeof p === 'string' ? { nome: p } : p);
+}
 
 // --- ROTTE AUTENTICAZIONE & REGISTRAZIONE ---
 fastify.post('/api/registrazione', async (request, reply) => {
@@ -188,6 +227,7 @@ fastify.post('/api/login', async (request, reply) => {
             success: true,
             token: token,
             utente: {
+                id: utenteTrovato.id,
                 username: utenteTrovato.username,
                 email: utenteTrovato.email,
                 isAdmin: utenteTrovato.isAdmin
@@ -205,7 +245,7 @@ fastify.get('/api/prodotti', async (request, reply) => {
 });
 
 // --- POST: Aggiungi un prodotto ---
-fastify.post('/api/prodotti', { preHandler: verificaTokenJWT }, async (request, reply) => {
+fastify.post('/api/prodotti', soloAdmin, async (request, reply) => {
     try {
         const { nome, prezzo, descrizione, magazzino } = request.body;
 
@@ -233,7 +273,7 @@ fastify.post('/api/prodotti', { preHandler: verificaTokenJWT }, async (request, 
 });
 
 // --- PUT: Modifica un prodotto ---
-fastify.put('/api/prodotti/:id', { preHandler: verificaTokenJWT }, async (request, reply) => {
+fastify.put('/api/prodotti/:id', soloAdmin, async (request, reply) => {
     try {
         const { id } = request.params;
         const { nome, prezzo, descrizione, magazzino } = request.body;
@@ -258,7 +298,7 @@ fastify.put('/api/prodotti/:id', { preHandler: verificaTokenJWT }, async (reques
 });
 
 // --- DELETE: Elimina un prodotto ---
-fastify.delete('/api/prodotti/:id', { preHandler: verificaTokenJWT }, async (request, reply) => {
+fastify.delete('/api/prodotti/:id', soloAdmin, async (request, reply) => {
     try {
         const { id } = request.params;
         const prodottiAttuali = leggiProdottiDaFile();
@@ -278,64 +318,50 @@ fastify.delete('/api/prodotti/:id', { preHandler: verificaTokenJWT }, async (req
 });
 
 // --- ROTTE CARRELLO ---
-fastify.get('/api/carrello/:email', async (request, reply) => {
-    try {
-        const { email } = request.params;
-        return databaseCarrello.filter(item => item.emailUtente.toLowerCase() === email.toLowerCase());
-    } catch (error) {
-        return [];
-    }
+fastify.get('/api/carrello', { preHandler: verificaTokenJWT }, async (request) => {
+    const catalogo = leggiProdottiDaFile();
+    return leggiCarrelliDaFile()
+        .filter(item => item.emailUtente === request.user.email)
+        .flatMap(item => {
+            const prodotto = catalogo.find(p => p.id === item.idProdotto);
+            return prodotto ? [{ idProdotto: prodotto.id, nome: prodotto.nome, prezzo: prodotto.prezzo }] : [];
+        });
 });
 
-fastify.post('/api/carrello', async (request, reply) => {
-    try {
-        let { emailUtente, idProdotto, nome, prezzo } = request.body;
-        
-        // FIX CRUCIALE: Se il frontend non invia idProdotto, lo troviamo tramite il nome
-        if (!idProdotto) {
-            const catalogo = leggiProdottiDaFile();
-            const prodottoTrovato = catalogo.find(p => p.nome === nome);
-            if (prodottoTrovato) {
-                idProdotto = prodottoTrovato.id;
-            } else {
-                idProdotto = Date.now().toString(); // Fallback se il prodotto non esiste più
-            }
-        }
+fastify.post('/api/carrello', { preHandler: verificaTokenJWT }, async (request, reply) => {
+    const idProdotto = parseInt(request.body?.idProdotto);
+    const prodotto = leggiProdottiDaFile().find(p => p.id === idProdotto);
 
-        databaseCarrello.push({ emailUtente, idProdotto: idProdotto, nome, prezzo });
-        return { success: true };
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore carrello." });
+    if (!prodotto) {
+        return reply.code(404).send({ success: false, error: "Prodotto non trovato." });
     }
+    if (prodotto.magazzino <= 0) {
+        return reply.code(400).send({ success: false, error: `Il prodotto "${prodotto.nome}" è esaurito.` });
+    }
+
+    const carrelli = leggiCarrelliDaFile();
+    carrelli.push({ emailUtente: request.user.email, idProdotto });
+    salvaCarrelliSuFile(carrelli);
+    return { success: true };
 });
 
-fastify.delete('/api/carrello/:email', async (request, reply) => {
-    try {
-        const { email } = request.params;
-        const { idProdotto } = request.query;
-        
-        const indice = databaseCarrello.findIndex(item => 
-            item.emailUtente.toLowerCase() === email.toLowerCase() && 
-            item.idProdotto == idProdotto
-        );
-        
-        if (indice !== -1) {
-            databaseCarrello.splice(indice, 1);
-            return { success: true };
-        }
+fastify.delete('/api/carrello/:idProdotto', { preHandler: verificaTokenJWT }, async (request, reply) => {
+    const idProdotto = parseInt(request.params.idProdotto);
+    const carrelli = leggiCarrelliDaFile();
+    const indice = carrelli.findIndex(item => item.emailUtente === request.user.email && item.idProdotto === idProdotto);
+
+    if (indice === -1) {
         return reply.code(404).send({ success: false, error: "Elemento non trovato." });
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore rimozione carrello." });
     }
+
+    carrelli.splice(indice, 1);
+    salvaCarrelliSuFile(carrelli);
+    return { success: true };
 });
 
-// --- ROTTA ORDINI ADMIN (MANCAVA NEL SERVER ORIGINALE) ---
-fastify.get('/api/ordini-admin', { preHandler: verificaTokenJWT }, async (request, reply) => {
+// --- ROTTA ORDINI ADMIN ---
+fastify.get('/api/ordini-admin', soloAdmin, async (request, reply) => {
     try {
-        const utenteLoggato = request.user;
-        if (!utenteLoggato.isAdmin) {
-            return reply.code(403).send({ success: false, error: "Accesso negato."});
-        }
         return leggiOrdiniDaFile();
     } catch (error) {
         return reply.code(500).send({ success: false, error: "Errore durante il recupero degli ordini admin."});
@@ -360,26 +386,25 @@ fastify.post('/api/ordini/checkout', { preHandler: verificaTokenJWT }, async (re
         const prodottiCatalogo = leggiProdottiDaFile();
         const utenteLoggato = request.user; 
 
-        const elementiCarrello = databaseCarrello.filter(
-            item => item.emailUtente.toLowerCase() === utenteLoggato.email.toLowerCase()
-        );
+        const carrelli = leggiCarrelliDaFile();
+        const elementiCarrello = carrelli.filter(item => item.emailUtente === utenteLoggato.email);
 
-        if (!elementiCarrello || elementiCarrello.length === 0) {
-            return reply.code(400).send({ success: false, error: "Il carrello è vuoto sul server!" });
+        if (elementiCarrello.length === 0) {
+            return reply.code(400).send({ success: false, error: "Il carrello è vuoto." });
         }
 
         let totaleOrdine = 0;
         const prodottiStrutturati = [];
 
         for (const item of elementiCarrello) {
-            const prodottoInfo = prodottiCatalogo.find(p => p.id === parseInt(item.idProdotto));
+            const prodottoInfo = prodottiCatalogo.find(p => p.id === item.idProdotto);
             
             if (!prodottoInfo) {
-                return reply.code(400).send({ success: false, error: `Il prodotto "${item.nome}" non esiste nel catalogo.` });
+                return reply.code(400).send({ success: false, error: "Un prodotto nel carrello non è più in vendita." });
             }
 
             if (prodottoInfo.magazzino <= 0) {
-                return reply.code(400).send({ success: false, error: `Il prodotto "${item.nome}" è esaurito.` });
+                return reply.code(400).send({ success: false, error: `Il prodotto "${prodottoInfo.nome}" è esaurito.` });
             }
 
             prodottoInfo.magazzino -= 1;
@@ -387,7 +412,7 @@ fastify.post('/api/ordini/checkout', { preHandler: verificaTokenJWT }, async (re
 
             prodottiStrutturati.push({
                 idProdotto: item.idProdotto,
-                nome: item.nome,
+                nome: prodottoInfo.nome,
                 prezzo: parseFloat(prodottoInfo.prezzo)
             });
         }
@@ -406,9 +431,7 @@ fastify.post('/api/ordini/checkout', { preHandler: verificaTokenJWT }, async (re
         ordini.push(nuovoOrdine);
         salvaOrdiniSuFile(ordini);
 
-        databaseCarrello = databaseCarrello.filter(
-            item => item.emailUtente.toLowerCase() !== utenteLoggato.email.toLowerCase()
-        );
+        salvaCarrelliSuFile(carrelli.filter(item => item.emailUtente !== utenteLoggato.email));
 
         return { success: true, message: "Acquisto completato con successo!", ordineId: nuovoOrdine.id };
     } catch (error) {
@@ -418,23 +441,22 @@ fastify.post('/api/ordini/checkout', { preHandler: verificaTokenJWT }, async (re
 });
 
 
-fastify.post('/api/ordini', { preHandler: verificaTokenJWT }, async (request, reply) => {
+fastify.post('/api/ordini', soloAdmin, async (request, reply) => {
     try {
         const ordini = leggiOrdiniDaFile();
-        const utenteLoggato = request.user; 
-        const { prodotti, totale } = request.body; 
+        const { emailUtente, prodotti, totale, stato } = request.body;
 
-        if (!prodotti || !Array.isArray(prodotti)) {
+        if (!emailUtente || !Array.isArray(prodotti) || prodotti.length === 0) {
             return reply.code(400).send({ success: false, error: "Dati ordine non validi." });
         }
 
         const nuovoOrdine = {
             id: ordini.length > 0 ? ordini[ordini.length - 1].id + 1 : 1,
-            emailUtente: utenteLoggato.email,
-            prodotti: prodotti, 
+            emailUtente,
+            prodotti: normalizzaProdotti(prodotti),
             totale: parseFloat(totale) || 0,
             data: new Date().toISOString(),
-            stato: "In lavorazione"
+            stato: stato || "In lavorazione"
         };
 
         ordini.push(nuovoOrdine);
@@ -447,7 +469,7 @@ fastify.post('/api/ordini', { preHandler: verificaTokenJWT }, async (request, re
     }
 });
 
-fastify.put('/api/ordini/:id', { preHandler: verificaTokenJWT }, async (request, reply) => {
+fastify.put('/api/ordini/:id', soloAdmin, async (request, reply) => {
     try {
         const { id } = request.params;
         const { emailUtente, prodotti, totale, stato } = request.body;
@@ -460,7 +482,7 @@ fastify.put('/api/ordini/:id', { preHandler: verificaTokenJWT }, async (request,
         }
 
         if (emailUtente) ordine.emailUtente = emailUtente;
-        if (prodotti) ordine.prodotti = Array.isArray(prodotti) ? prodotti : [prodotti];
+        if (prodotti) ordine.prodotti = normalizzaProdotti(prodotti);
         if (totale !== undefined) ordine.totale = parseFloat(totale);
         if (stato) ordine.stato = stato;
 
@@ -472,7 +494,7 @@ fastify.put('/api/ordini/:id', { preHandler: verificaTokenJWT }, async (request,
     }
 });
 
-fastify.delete('/api/ordini/:id', { preHandler: verificaTokenJWT }, async (request, reply) => {
+fastify.delete('/api/ordini/:id', soloAdmin, async (request, reply) => {
     try {
         const { id } = request.params;
         const ordiniAttuali = leggiOrdiniDaFile();
@@ -492,7 +514,7 @@ fastify.delete('/api/ordini/:id', { preHandler: verificaTokenJWT }, async (reque
 })
 
 
-fastify.get('/api/utenti', { preHandler: verificaTokenJWT }, async (request, reply) => {
+fastify.get('/api/utenti', soloAdmin, async (request, reply) => {
     try {
         const utenti = leggiUtentiDaFile();
         return utenti.map(u => ({
@@ -506,7 +528,7 @@ fastify.get('/api/utenti', { preHandler: verificaTokenJWT }, async (request, rep
     }
 })
 
-fastify.post('/api/utenti', { preHandler: verificaTokenJWT }, async (request, reply) => {
+fastify.post('/api/utenti', soloAdmin, async (request, reply) => {
     try {
         const { username, email, password, isAdmin } = request.body;
 
@@ -540,7 +562,7 @@ fastify.post('/api/utenti', { preHandler: verificaTokenJWT }, async (request, re
     }
 })
 
-fastify.put('/api/utenti/:id', { preHandler: verificaTokenJWT}, async (request, reply) => {
+fastify.put('/api/utenti/:id', soloAdmin, async (request, reply) => {
     try {
         const { id } = request.params;
         const { username, email, password, isAdmin } = request.body;
@@ -560,9 +582,12 @@ fastify.put('/api/utenti/:id', { preHandler: verificaTokenJWT}, async (request, 
             utente.email = email;
         }
 
+        if (utente.id === 1 && isAdmin === false) {
+            return reply.code(400).send({ success: false, error: "L'account Admin principale deve restare amministratore."});
+        }
+
         if (username) utente.username = username;
-        // Cifriamo la password prima di salvarla se viene aggiornata
-        if (password) utente.password = cifraPassword(password);
+                if (password) utente.password = cifraPassword(password);
         if (isAdmin !== undefined) utente.isAdmin = isAdmin;
 
         salvaUtentiSuFile(utenti);
@@ -572,7 +597,7 @@ fastify.put('/api/utenti/:id', { preHandler: verificaTokenJWT}, async (request, 
     }
 });
 
-fastify.delete('/api/utenti/:id', { preHandler: verificaTokenJWT }, async (request, reply) => {
+fastify.delete('/api/utenti/:id', soloAdmin, async (request, reply) => {
     try {
         const { id } = request.params;
         const utenti = leggiUtentiDaFile();
@@ -607,4 +632,6 @@ const start = async () => {
         process.exit(1);
     }
 };
-start();
+if (require.main === module) start();
+
+module.exports = fastify;

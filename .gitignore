@@ -2,3 +2,5 @@ node_modules/
 backend/utenti.json
 backend/{
 .env
+backend/carrelli.json
+backend/.segreto-jwt
