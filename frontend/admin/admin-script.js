@@ -1,5 +1,3 @@
-const userDisplay = document.getElementById('user-display');
-const btnLogout = document.getElementById('logout-btn');
 const formAggiungi = document.getElementById('form-aggiungi-prodotto');
 const tabellaProdotti = document.getElementById('tabella-prodotti-admin');
 const btnInviaForm = document.getElementById('submit-btn');
@@ -9,22 +7,12 @@ const btnSalvaUtente = document.getElementById('btn-salva-utente');
 
 let idProdottoInModifica = null;
 
-const datiSessione = localStorage.getItem("utenteLoggato");
+const utenteCorrente = avviaSessione();
 const tokenJWT = localStorage.getItem("tokenJWT");
-let utenteCorrente = null;
 
-if (datiSessione && tokenJWT) {
-    utenteCorrente = JSON.parse(datiSessione);
-
-    if (!utenteCorrente.isAdmin) {
-        alert("Accesso negato! Questa area è riservata agli amministratori.");
-        window.location.href = "../homepage/homepage.html";
-    } else {
-        userDisplay.innerText = utenteCorrente.username;
-    }
-} else {
-    alert("Devi prima effettuare il login!");
-    window.location.href = "../login/index.html";
+if (utenteCorrente && !utenteCorrente.isAdmin) {
+    alert("Accesso negato! Questa area è riservata agli amministratori.");
+    window.location.href = "../homepage/homepage.html";
 }
 
 async function caricaTabellaProdottiAdmin() {
@@ -40,7 +28,7 @@ async function caricaTabellaProdottiAdmin() {
 
             riga.innerHTML = `
                 <td>#${prodotto.id}</td>
-                <td><strong>${prodotto.nome}</strong><br><small style="color: #aaa;">${prodotto.descrizione || 'Nessuna descrizione'}</small></td>
+                <td><strong>${escapeHTML(prodotto.nome)}</strong><br><small style="color: #aaa;">${escapeHTML(prodotto.descrizione || 'Nessuna descrizione')}</small></td>
                 <td style="color: #00cc66;">${prodotto.prezzo.toFixed(2).replace('.', ',')}€</td>
                 <td style="text-align: center;">${prodotto.magazzino} pz</td>
                 <td style="text-align: center; display: flex; gap: 10px; justify-content: center;">
@@ -71,7 +59,7 @@ async function caricaTabellaProdottiAdmin() {
 }
 
 function avviaModificaProdotto(prodotto) {
-    if (idProdottoInModifica === prodotto.id || idProdottoInModifica === prodotto.id) {
+    if (idProdottoInModifica === prodotto.id) {
         resettaStatoForm();
         return;
     }
@@ -166,7 +154,7 @@ async function eliminaProdottoAdminPannello(idProdotto) {
         } else {
             mostraNotifica(data.error || "Errore nell'eliminazione", "errore");
         }
-    } catch (errore) {
+    } catch (error) {
         console.error("Errore eliminazione:", error);
         mostraNotifica("Impossibile connettersi al server per eliminare.", "errore");
     }
@@ -204,36 +192,32 @@ async function caricaTabellaOrdiniAdmin() {
         ordini.forEach(ordine => {
             const tr = document.createElement('tr');
 
-            // --- GESTIONE PRODOTTI SICURA (Stringhe od Oggetti) ---
             let stringaProdotti = "";
             if (ordine.prodotti && Array.isArray(ordine.prodotti)) {
                 ordine.prodotti.forEach(p => {
                     if (typeof p === 'object' && p !== null) {
-                        // Se l'ordine ha la nuova struttura con gli oggetti
                         const qta = p.quantita || 1;
-                        const prc = p.prezzo ? `${parseFloat(p.prezzo).toFixed(2)}€` : "0.00€";
-                        stringaProdotti += `• <strong>${p.nome}</strong> (x${qta}) - <span style="color: #00cc66;">${prc} cad.</span><br>`;
+                        const prc = p.prezzo ? ` - <span style="color: #00cc66;">${formattaPrezzo(p.prezzo)} cad.</span>` : "";
+                        stringaProdotti += `• <strong>${escapeHTML(p.nome)}</strong> (x${qta})${prc}<br>`;
                     } else {
-                        // Se l'ordine ha la vecchia struttura con le stringhe semplici
-                        stringaProdotti += `• ${p} (x1)<br>`;
+                        stringaProdotti += `• ${escapeHTML(p)} (x1)<br>`;
                     }
                 });
             } else {
-                stringaProdotti = ordine.prodotti || "Nessun dettaglio";
+                stringaProdotti = escapeHTML(ordine.prodotti || "Nessun dettaglio");
             }
-            // --------------------------------------------------------
 
             const dataFormattata = ordine.data ? new Date(ordine.data).toLocaleString('it-IT') : "N/D";
-            const totaleOrdine = ordine.totale ? `${parseFloat(ordine.totale).toFixed(2)}€` : "0.00€";
+            const totaleOrdine = ordine.totale ? formattaPrezzo(ordine.totale) : "0,00€";
 
             tr.innerHTML = `
                 <td><strong>#${ordine.id}</strong></td>
-                <td>${ordine.emailUtente || ordine.username || 'N/D'}</td>
+                <td>${escapeHTML(ordine.emailUtente || 'N/D')}</td>
                 <td><div style="text-align: left; font-size: 0.9rem;">${stringaProdotti}</div></td>
                 <td style="color: #ffcc00; font-weight: bold;">${totaleOrdine}</td>
                 <td><small>${dataFormattata}</small></td>
                 <td>
-                    <select onchange="cambiaStatoOrdine(${ordine.id}, this.value)" style="background: #222; color: #fff; padding: 4px; border-radius: 4px; border: 1px solid #44; font-size:0.85rem;">
+                    <select onchange="cambiaStatoOrdine(${ordine.id}, this.value)" style="background: #222; color: #fff; padding: 4px; border-radius: 4px; border: 1px solid #444; font-size:0.85rem;">
                         <option value="In lavorazione" ${ordine.stato === 'In lavorazione' ? 'selected' : ''}>In lavorazione</option>
                         <option value="Spedito" ${ordine.stato === 'Spedito' ? 'selected' : ''}>Spedito</option>
                         <option value="Consegnato" ${ordine.stato === 'Consegnato' ? 'selected' : ''}>Consegnato</option>
@@ -309,7 +293,7 @@ if (formAggiungiOrdine) {
         const totaleInput = document.getElementById('ordine-totale').value;
         const statoInput = document.getElementById('ordine-stato').value;
 
-        const arrayProdotti = prodottiInput.split(',').map(p => p.trim()).filter(p => p !== "");
+        const arrayProdotti = prodottiInput.split(/[,\n]/).map(p => p.trim()).filter(p => p !== "");
 
         try {
             const response = await fetch('http://localhost:3000/api/ordini', {
@@ -358,14 +342,16 @@ async function caricaUtenti() {
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td>${u.id}</td>
-                <td>${u.username}</td>
-                <td>${u.email}</td>
+                <td>${escapeHTML(u.username)}</td>
+                <td>${escapeHTML(u.email)}</td>
                 <td><span class="${u.isAdmin ? 'colore-admin' : 'colore-cliente'}">${u.isAdmin ? 'Admin' : 'Cliente'}</span></td>
                 <td style="text-align: center;">
-                    <button class="btn-tabella btn-modifica-ut" onclick="preparaModificaUtente(${u.id}, '${u.username}', '${u.email}', ${u.isAdmin})">Modifica</button>
-                    <button class="btn-tabella btn-elimina-ut" onclick="eliminaUtente(${u.id})">Elimina</button>
+                    <button class="btn-tabella btn-modifica-ut">Modifica</button>
+                    <button class="btn-tabella btn-elimina-ut">Elimina</button>
                 </td>
             `;
+            tr.querySelector('.btn-modifica-ut').addEventListener('click', () => preparaModificaUtente(u.id, u.username, u.email, u.isAdmin));
+            tr.querySelector('.btn-elimina-ut').addEventListener('click', () => eliminaUtente(u.id));
             tbody.appendChild(tr);
         });
     } catch (error) {
@@ -440,10 +426,8 @@ function preparaModificaUtente(id, username, email, isAdmin) {
 }
 
 async function eliminaUtente(id) {
-    // 1. Verifichiamo se l'ID da eliminare è esattamente quello dell'utente attualmente loggato
     const eStessoUtente = utenteCorrente && utenteCorrente.id === id;
 
-    // 2. Personalizziamo il messaggio di conferma per una UX più chiara
     const messaggioConferma = eStessoUtente 
         ? "Attenzione: stai per eliminare il tuo stesso account! Verrai disconnesso immediatamente. Continuare?"
         : "Sei sicuro di voler eliminare definitivamente questo utente?";
@@ -463,19 +447,12 @@ async function eliminaUtente(id) {
         if (data.success) {
             mostraNotifica("Account rimosso con successo.", "successo");
 
-            // 3. Gestione pulita del logout se si è eliminati da soli
             if (eStessoUtente) {
-                // Svuotiamo le informazioni di sessione memorizzate nel browser
-                localStorage.removeItem("utenteLoggato");
-                localStorage.removeItem("tokenJWT");
-
-                // Breve avviso visivo prima del reindirizzamento
                 alert("Il tuo account è stato eliminato con successo.");
-                window.location.href = "../login/index.html";
+                chiudiSessione();
                 return;
             }
 
-            // Se abbiamo eliminato un altro utente, ricarichiamo semplicemente la lista
             caricaUtenti();
         } else {
             mostraNotifica(data.error || "Impossibile eliminare l'utente.", "errore");
@@ -507,33 +484,20 @@ if (btnAnnullaUtente) {
 
 
 
-function mostraNotifica(messaggio, tipo="successo") {
-    let container = document.getElementById('notifica-container');
-    if (!container) {
-        container = document.createElement('div');
-        container.id = 'notifica-container';
-        document.body.appendChild(container);
+async function avviaPannello() {
+    caricaTabellaOrdiniAdmin();
+    caricaUtenti();
+    await caricaTabellaProdottiAdmin();
+
+    const idDaModificare = Number(new URLSearchParams(window.location.search).get('modifica'));
+    if (!idDaModificare) return;
+
+    const prodotti = await (await fetch('http://localhost:3000/api/prodotti')).json();
+    const prodotto = prodotti.find(p => p.id === idDaModificare);
+    if (prodotto) {
+        toggleSezione('sezione-prodotti', document.querySelector('.accordion-btn'));
+        avviaModificaProdotto(prodotto);
     }
-    const toast = document.createElement('div');
-    toast.className = `toast ${tipo}`;
-    toast.innerText = messaggio;
-    container.appendChild(toast);
-
-    setTimeout(() => { toast.classList.add('mostra'); }, 10);
-    setTimeout(() => {
-        toast.classList.remove('mostra');
-        toast.addEventListener('transitionend', () => { toast.remove(); });
-    }, 3500);
 }
 
-if (btnLogout) {
-    btnLogout.addEventListener('click', function() {
-        localStorage.removeItem("utenteLoggato");
-        localStorage.removeItem("tokenJWT");
-        window.location.href = "../login/index.html";
-    });
-}
-
-caricaTabellaOrdiniAdmin();
-caricaTabellaProdottiAdmin();
-caricaUtenti();
+if (utenteCorrente?.isAdmin) avviaPannello();

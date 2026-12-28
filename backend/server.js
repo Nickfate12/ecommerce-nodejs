@@ -4,7 +4,6 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-// Configurazione CORS completa per sbloccare PUT e DELETE nel browser
 fastify.register(cors, { 
     origin: '*',
     methods: ['GET', 'POST', 'PUT', 'DELETE']

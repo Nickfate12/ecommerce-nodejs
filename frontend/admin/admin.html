@@ -197,6 +197,21 @@
 
     <div id="notifica-container" style="position: fixed; bottom: 20px; right: 20px; z-index: 1000;"></div>
 
+    <div id="carrello-modal" class="modal-overlay">
+        <div class="modal-content">
+            <button id="chiudi-carrello" class="modal-close">&times;</button>
+            <h2 style="color: #ffcc00; margin-top: 0;">Carrello</h2>
+            <div id="lista-elementi-carrello" class="modal-cart-items"></div>
+            <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin: 0;">Totale: <span id="totale-modale-carrello" style="color: #00cc66;">0,00€</span></h3>
+                <button id="checkout-modal-btn" class="hero-btn" style="background-color: #00cc66; color: #000; padding: 10px 20px; border: 0; cursor: pointer;">
+                    Acquista ora
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../comune.js"></script>
     <script src="../carrello-globale.js"></script>
     <script src="admin-script.js"></script>
     

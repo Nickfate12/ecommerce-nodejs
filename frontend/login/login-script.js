@@ -39,7 +39,6 @@ async function gestisciLogin() {
             msgErrore.style.color = 'green';
             msgErrore.innerText = "Accesso eseguito.";
 
-            // Salviamo sia i dati dell'utente che il token JWT richiesto dall'homepage
             localStorage.setItem("utenteLoggato", JSON.stringify(data.utente));
             localStorage.setItem("tokenJWT", data.token);
 
