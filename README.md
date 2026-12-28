@@ -1,18 +1,20 @@
-# E-commerce con Node.js
+# E-commerce con Node.js e PostgreSQL
 
-Progetto PCTO: un negozio online con catalogo, carrello, ordini e pannello amministratore.
+Progetto PCTO: un negozio online di accessori da scrivania con catalogo, carrello, ordini e pannello amministratore.
 
 ## Tecnologie
 
 - **Backend:** Node.js, Fastify, JWT (`@fastify/jwt`), CORS
-- **Frontend:** HTML, CSS e JavaScript senza framework
-- **Dati:** file JSON nella cartella `backend`
+- **Database:** PostgreSQL 17 (avviato con Docker), libreria `pg`
+- **Sicurezza:** password con hash Argon2id
+- **Frontend:** HTML, CSS e JavaScript senza framework, tema chiaro e scuro
 
 ## Come avviarlo
 
-Serve [Node.js](https://nodejs.org) 20 o successivo.
+Servono [Node.js](https://nodejs.org) 24.7 o successivo e [Docker Desktop](https://www.docker.com/products/docker-desktop/) acceso.
 
 ```bash
+docker compose up -d
 cd backend
 npm install
 npm start
@@ -20,47 +22,57 @@ npm start
 
 Il server risponde su `http://localhost:3000`. Poi apri nel browser il file `frontend/login/index.html`.
 
-Al primo avvio viene creato l'account amministratore di prova:
+Al primo avvio vengono create le tabelle e l'account amministratore di prova:
 
 - email: `admin@ecommerce.it`
 - password: `123`
 
+Per usare un altro database imposta la variabile `DATABASE_URL`.
+
+## Il database
+
+Lo schema è in [`backend/schema.sql`](backend/schema.sql).
+
+| Tabella | Contenuto | Collegamenti |
+|---|---|---|
+| `utenti` | account e hash della password | |
+| `prodotti` | catalogo e magazzino | |
+| `carrello` | articoli non ancora acquistati | utente, prodotto |
+| `ordini` | intestazione dell'ordine | utente |
+| `righe_ordine` | articoli di un ordine, con il prezzo pagato | ordine, prodotto |
+
+L'acquisto è una **transazione**: scala il magazzino, crea l'ordine e svuota il carrello. Se un articolo è esaurito viene annullato tutto. Due clienti non possono comprare lo stesso ultimo pezzo.
+
+Per guardare i dati:
+
+```bash
+docker compose exec database psql -U ecommerce
+```
+
 ## Test
+
+Con il database acceso:
 
 ```bash
 cd backend
 npm test
 ```
 
-I test usano una cartella temporanea e non modificano i dati del progetto.
-
-## Funzionalità
-
-**Cliente**
-
-- registrazione e login
-- catalogo prodotti
-- carrello salvato sul server
-- acquisto con controllo del magazzino
-- cronologia degli ordini
-- tema chiaro e scuro, adatto anche al telefono
-
-**Amministratore**
-
-- gestione di prodotti, ordini e utenti
+I test lavorano in uno schema temporaneo, che alla fine viene cancellato.
 
 ## Sicurezza
 
-- Le rotte di amministrazione controllano il ruolo sul server, non solo nel browser.
-- Il prezzo di un acquisto viene sempre letto dal catalogo.
+- Le password sono salvate come hash **Argon2id**, con un salt casuale diverso per ogni utente.
+- Le query usano parametri (`$1`, `$2`...), quindi il testo dell'utente non può diventare SQL.
+- Le rotte di amministrazione controllano il ruolo sul server.
+- Il prezzo di un acquisto viene sempre letto dal database.
 - La chiave che firma i token viene generata al primo avvio (oppure letta da `JWT_SECRET`) e non è nel repository.
 - I testi inseriti dagli utenti vengono mostrati come testo, non come HTML.
-- Dopo 8 ore, o se l'account viene eliminato, bisogna rifare il login.
 
 ## Limiti noti
 
 È un progetto didattico pensato per girare in locale:
 
-- le password sono salvate come hash SHA-256 senza salt (in un sito vero si userebbe `scrypt` o `bcrypt`);
-- i file JSON non sono adatti a molti utenti contemporanei (servirebbe un database);
-- il server accetta richieste da qualsiasi origine.
+- la password del database in `docker-compose.yml` è di prova (il database è raggiungibile solo dal proprio computer);
+- il server accetta richieste da qualsiasi origine;
+- non c'è un limite ai tentativi di accesso.

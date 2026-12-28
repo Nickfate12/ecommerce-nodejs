@@ -3,13 +3,16 @@ const cors = require('@fastify/cors');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const db = require('./db');
+const { creaHash, verificaPassword, eVecchioHash } = require('./password');
 
-fastify.register(cors, { 
+fastify.register(cors, {
     origin: '*',
     methods: ['GET', 'POST', 'PUT', 'DELETE']
 });
 
 const CARTELLA_DATI = process.env.CARTELLA_DATI || __dirname;
+const IMMAGINI = ['tastiera', 'mouse', 'cuffie', 'cassa', 'generico'];
 
 function leggiSegretoJWT() {
     if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
@@ -25,11 +28,34 @@ fastify.register(require('@fastify/jwt'), {
     sign: { expiresIn: '8h' }
 });
 
-const FILE_DATABASE_PRODOTTI = path.join(CARTELLA_DATI, 'prodotti.json');
-const FILE_DATABASE_ORDINI = path.join(CARTELLA_DATI, 'ordini.json');
-const FILE_DATABASE_UTENTI = path.join(CARTELLA_DATI, 'utenti.json');
-const FILE_DATABASE_CARRELLI = path.join(CARTELLA_DATI, 'carrelli.json');
+fastify.addHook('onReady', db.inizializza);
+fastify.addHook('onClose', db.chiudi);
 
+const ERRORI_DATABASE = {
+    '23505': "Questa email è già registrata.",
+    '23502': "Mancano dei dati obbligatori.",
+    '23514': "Uno dei valori inseriti non è valido.",
+    '22P02': "Uno dei valori inseriti non è valido."
+};
+
+fastify.setErrorHandler((errore, request, reply) => {
+    if (ERRORI_DATABASE[errore.code]) {
+        return reply.code(400).send({ success: false, error: ERRORI_DATABASE[errore.code] });
+    }
+    const codice = errore.statusCode || 500;
+    if (codice >= 500) request.log.error(errore);
+    return reply.code(codice).send({ success: false, error: codice >= 500 ? "Errore nel server." : errore.message });
+});
+
+const errore = (codice, messaggio) => Object.assign(new Error(messaggio), { statusCode: codice });
+
+function leggiId(testo) {
+    const id = Number(testo);
+    if (!Number.isInteger(id) || id < 1 || id > 2147483647) throw errore(404, "Elemento non trovato.");
+    return id;
+}
+
+const scegliImmagine = immagine => IMMAGINI.includes(immagine) ? immagine : 'generico';
 
 async function verificaTokenJWT(request, reply) {
     try {
@@ -38,14 +64,17 @@ async function verificaTokenJWT(request, reply) {
         return reply.code(401).send({ success: false, error: "Token non valido o scaduto. Effettua nuovamente il login."});
     }
 
-    const utente = leggiUtentiDaFile().find(u => u.id === request.user.id && u.email === request.user.email);
-    if (!utente) {
+    const { rows } = await db.query(
+        'SELECT id, username, email, is_admin AS "isAdmin" FROM utenti WHERE id = $1 AND email = $2',
+        [request.user.id, request.user.email]
+    );
+    if (rows.length === 0) {
         return reply.code(401).send({
             success: false,
             error: "Il tuo account è stato eliminato o modificato. Effettua nuovamente il login."
         });
     }
-    request.user = { id: utente.id, username: utente.username, email: utente.email, isAdmin: utente.isAdmin };
+    request.user = rows[0];
 }
 
 async function verificaAdmin(request, reply) {
@@ -54,589 +83,284 @@ async function verificaAdmin(request, reply) {
     }
 }
 
+const soloUtenti = { preHandler: verificaTokenJWT };
 const soloAdmin = { preHandler: [verificaTokenJWT, verificaAdmin] };
 
-function leggiUtentiDaFile() {
-    try {
-        if(!fs.existsSync(FILE_DATABASE_UTENTI)) {
-            const adminDefault = [
-                {
-                    id: 1,
-                    username: "Admin",
-                    email: "admin@ecommerce.it",
-                    password: cifraPassword("123"),
-                    isAdmin: true
-                }
-            ];
-            fs.writeFileSync(FILE_DATABASE_UTENTI, JSON.stringify(adminDefault, null, 2), 'utf8');
-            return adminDefault;
-        }
-        const datiGrezzi = fs.readFileSync(FILE_DATABASE_UTENTI, 'utf8');
-        return JSON.parse(datiGrezzi);
-    } catch (error) {
-        console.error("Errore nella lettura del database utenti JSON:", error);
-        return [];
-    }
-}
-
-function salvaUtentiSuFile(nuoviUtenti) {
-    try {
-        fs.writeFileSync(FILE_DATABASE_UTENTI, JSON.stringify(nuoviUtenti, null, 2), 'utf8');
-    } catch (error) {
-        console.error("Errore nel salvataggio del database utenti JSON:", error);
-    }
-}
-
-function cifraPassword(password) {
-    return crypto.createHash('sha256').update(password).digest('hex');
-}
-
-function leggiOrdiniDaFile() {
-    try {
-        if (!fs.existsSync(FILE_DATABASE_ORDINI)) {
-            fs.writeFileSync(FILE_DATABASE_ORDINI, JSON.stringify([], null, 2), 'utf8');
-            return [];
-        }
-        const datiGrezzi = fs.readFileSync(FILE_DATABASE_ORDINI, 'utf8');
-        return JSON.parse(datiGrezzi);
-    } catch (error) {
-        console.error("Errore nella lettura del database ordini JSON:", error);
-        return [];
-    }
-}
-
-function salvaOrdiniSuFile(nuoviOrdini) {
-    try {
-        fs.writeFileSync(FILE_DATABASE_ORDINI, JSON.stringify(nuoviOrdini, null, 2), 'utf8');
-    } catch (error) {
-        console.error("Errore nel salvataggio del database ordini JSON:", error);
-    }
-}
-
-function leggiProdottiDaFile() {
-    try {
-        if (!fs.existsSync(FILE_DATABASE_PRODOTTI)) {
-            const prodottiIniziali = [
-                { id: 1, nome: "Tastiera meccanica", prezzo: 89.99, descrizione: "Interruttori silenziosi, layout italiano.", magazzino: 10, immagine: "tastiera" },
-                { id: 2, nome: "Mouse senza filo", prezzo: 49.99, descrizione: "Leggero, batteria fino a 70 giorni.", magazzino: 15, immagine: "mouse" },
-                { id: 3, nome: "Cuffie chiuse", prezzo: 249.99, descrizione: "Cuscinetti morbidi e microfono staccabile.", magazzino: 5, immagine: "cuffie" },
-                { id: 4, nome: "Cassa da scrivania", prezzo: 23.99, descrizione: "Bluetooth, con bassi che si sentono.", magazzino: 8, immagine: "cassa" }
-            ];
-            fs.writeFileSync(FILE_DATABASE_PRODOTTI, JSON.stringify(prodottiIniziali, null, 2), 'utf8');
-            return prodottiIniziali;
-        }
-        const datiGrezzi = fs.readFileSync(FILE_DATABASE_PRODOTTI, 'utf8');
-        return JSON.parse(datiGrezzi);
-    } catch (error) {
-        console.error("Errore nella lettura del database JSON:", error);
-        return [];
-    }
-}
-
-function salvaProdottiSuFile(nuoviProdotti) {
-    try {
-        fs.writeFileSync(FILE_DATABASE_PRODOTTI, JSON.stringify(nuoviProdotti, null, 2), 'utf8');
-    } catch (error) {
-        console.error("Errore nel salvataggio del database JSON:", error);
-    }
-}
-
-function leggiCarrelliDaFile() {
-    try {
-        if (!fs.existsSync(FILE_DATABASE_CARRELLI)) return [];
-        return JSON.parse(fs.readFileSync(FILE_DATABASE_CARRELLI, 'utf8'));
-    } catch (error) {
-        console.error("Errore nella lettura del database carrelli JSON:", error);
-        return [];
-    }
-}
-
-function salvaCarrelliSuFile(carrelli) {
-    try {
-        fs.writeFileSync(FILE_DATABASE_CARRELLI, JSON.stringify(carrelli, null, 2), 'utf8');
-    } catch (error) {
-        console.error("Errore nel salvataggio del database carrelli JSON:", error);
-    }
-}
-
-const IMMAGINI = ['tastiera', 'mouse', 'cuffie', 'cassa', 'generico'];
-
-function scegliImmagine(immagine) {
-    return IMMAGINI.includes(immagine) ? immagine : 'generico';
-}
-
-function normalizzaProdotti(prodotti) {
-    const lista = Array.isArray(prodotti) ? prodotti : [prodotti];
-    return lista.map(p => typeof p === 'string' ? { nome: p } : p);
+async function creaUtente({ username, email, password, isAdmin = false }) {
+    const { rows } = await db.query(
+        `INSERT INTO utenti (username, email, password_hash, is_admin) VALUES ($1, $2, $3, $4)
+         RETURNING id, username, email, is_admin AS "isAdmin"`,
+        [username, email, await creaHash(password), Boolean(isAdmin)]
+    );
+    return rows[0];
 }
 
 // --- ROTTE AUTENTICAZIONE & REGISTRAZIONE ---
-fastify.post('/api/registrazione', async (request, reply) => {
-    try {
-        const { username, email, password } = request.body;
+fastify.post('/api/registrazione', async (request) => {
+    const { username, email, password } = request.body || {};
+    if (!username || !email || !password) throw errore(400, "Tutti i campi sono obbligatori.");
 
-        if (!username || !email || !password) {
-            return reply.code(400).send({ success: false, error: "Tutti i campi sono obbligatori."});
-        }
-
-        const utenti = leggiUtentiDaFile();
-
-        const emailEsistente = utenti.some(u => u.email.toLowerCase() === email.toLowerCase());
-        if (emailEsistente) {
-            return reply.code(400).send({ success: false, error: "Questa email è già registrata."});
-        }
-
-        const nuovoId = utenti.length > 0 ? Math.max(...utenti.map(u => u.id)) + 1 : 1;
-
-        const nuovoUtente = {
-            id: nuovoId,
-            username: username,
-            email: email,
-            password: cifraPassword(password),
-            isAdmin: false
-        }
-
-        utenti.push(nuovoUtente);
-        salvaUtentiSuFile(utenti);
-
-        return { success: true, message: "Registrazione completata con successo."};
-    } catch (error) {
-        console.error("Errore durante la registrazione:", error)
-        return reply.code(500).send({ success: false, error: "Errore nel server." });
-    }
+    await creaUtente({ username, email, password });
+    return { success: true, message: "Registrazione completata con successo."};
 });
 
-fastify.post('/api/login', async (request, reply) => {
-    try {
-        const { email,password } = request.body;
+fastify.post('/api/login', async (request) => {
+    const { email, password } = request.body || {};
+    if (!email || !password) throw errore(400, "Inserisci email e password.");
 
-        if (!email || !password) {
-            return reply.code(400).send({ success: false, error: "Inserisci email e password."});
-        }
-
-        const utenti = leggiUtentiDaFile();
-        const passwordCifrata = cifraPassword(password);
-        const utenteTrovato = utenti.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === passwordCifrata);
-        
-        if (!utenteTrovato) {
-            return reply.code(401).send({ success: false, error: "Credenziali non valide o errate."});
-        }
-
-        const token = fastify.jwt.sign({
-            id: utenteTrovato.id,
-            username: utenteTrovato.username,
-            email: utenteTrovato.email,
-            isAdmin: utenteTrovato.isAdmin
-        });
-
-        return {
-            success: true,
-            token: token,
-            utente: {
-                id: utenteTrovato.id,
-                username: utenteTrovato.username,
-                email: utenteTrovato.email,
-                isAdmin: utenteTrovato.isAdmin
-            }
-        };
-    } catch (error) {
-        console.log("Errore durante il login:", error)
-        return reply.code(500).send({ success: false, error: "Errore interno del server durante il login." });
+    const { rows } = await db.query('SELECT * FROM utenti WHERE LOWER(email) = LOWER($1)', [email]);
+    const trovato = rows[0];
+    if (!trovato || !await verificaPassword(password, trovato.password_hash)) {
+        throw errore(401, "Credenziali non valide o errate.");
     }
+
+    if (eVecchioHash(trovato.password_hash)) {
+        await db.query('UPDATE utenti SET password_hash = $1 WHERE id = $2', [await creaHash(password), trovato.id]);
+    }
+
+    const utente = { id: trovato.id, username: trovato.username, email: trovato.email, isAdmin: trovato.is_admin };
+    return { success: true, token: fastify.jwt.sign(utente), utente };
 });
 
-// --- GET: Leggi i prodotti ---
-fastify.get('/api/prodotti', async (request, reply) => {
-    return leggiProdottiDaFile();
+// --- ROTTE PRODOTTI ---
+const COLONNE_PRODOTTO = 'id, nome, prezzo, descrizione, magazzino, immagine';
+
+fastify.get('/api/prodotti', async () => {
+    const { rows } = await db.query(`SELECT ${COLONNE_PRODOTTO} FROM prodotti ORDER BY id`);
+    return rows;
 });
 
-// --- POST: Aggiungi un prodotto ---
-fastify.post('/api/prodotti', soloAdmin, async (request, reply) => {
-    try {
-        const { nome, prezzo, descrizione, magazzino, immagine } = request.body;
-
-        if (!nome || prezzo == undefined || !descrizione || magazzino === undefined) {
-            return reply.code(400).send({ success: false, error: "Tutti i campi sono obbligatori."});
-        }
-
-        const GuideAttuali = leggiProdottiDaFile();
-
-        const nuovoProdotto = {
-            id: GuideAttuali.length > 0 ? Math.max(...GuideAttuali.map(p => p.id)) + 1 : 1,
-            nome: nome,
-            prezzo: parseFloat(prezzo),
-            descrizione: descrizione,
-            magazzino: parseInt(magazzino),
-            immagine: scegliImmagine(immagine)
-        };
-
-        GuideAttuali.push(nuovoProdotto);
-        salvaProdottiSuFile(GuideAttuali);
-
-        return { success: true, prodotto: nuovoProdotto };
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore nell'aggiunta del prodotto."});
+fastify.post('/api/prodotti', soloAdmin, async (request) => {
+    const { nome, prezzo, descrizione, magazzino, immagine } = request.body || {};
+    if (!nome || prezzo === undefined || !descrizione || magazzino === undefined) {
+        throw errore(400, "Tutti i campi sono obbligatori.");
     }
+
+    const { rows } = await db.query(
+        `INSERT INTO prodotti (nome, prezzo, descrizione, magazzino, immagine) VALUES ($1, $2, $3, $4, $5)
+         RETURNING ${COLONNE_PRODOTTO}`,
+        [nome, prezzo, descrizione, magazzino, scegliImmagine(immagine)]
+    );
+    return { success: true, prodotto: rows[0] };
 });
 
-// --- PUT: Modifica un prodotto ---
-fastify.put('/api/prodotti/:id', soloAdmin, async (request, reply) => {
-    try {
-        const { id } = request.params;
-        const { nome, prezzo, descrizione, magazzino, immagine } = request.body;
+fastify.put('/api/prodotti/:id', soloAdmin, async (request) => {
+    const { nome, prezzo, descrizione, magazzino, immagine } = request.body || {};
 
-        const prodottiAttuali = leggiProdottiDaFile();
-        const prodotto = prodottiAttuali.find(p => p.id === parseInt(id));
-        if (!prodotto) {
-            return reply.code(404).send({ success: false, error: "Prodotto non trovato." });
-        }
-
-        if (nome) prodotto.nome = nome;
-        if (prezzo !== undefined) prodotto.prezzo = parseFloat(prezzo);
-        if (descrizione) prodotto.descrizione = descrizione;
-        if (magazzino !== undefined) prodotto.magazzino = parseInt(magazzino);
-        if (immagine !== undefined) prodotto.immagine = scegliImmagine(immagine);
-
-        salvaProdottiSuFile(prodottiAttuali);
-
-        return { success: true, prodotto };
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore durante la modifica." });
-    }
+    const { rows } = await db.query(
+        `UPDATE prodotti SET
+            nome = COALESCE($2, nome),
+            prezzo = COALESCE($3, prezzo),
+            descrizione = COALESCE($4, descrizione),
+            magazzino = COALESCE($5, magazzino),
+            immagine = COALESCE($6, immagine)
+         WHERE id = $1 RETURNING ${COLONNE_PRODOTTO}`,
+        [leggiId(request.params.id), nome || null, prezzo ?? null, descrizione || null, magazzino ?? null,
+            immagine === undefined ? null : scegliImmagine(immagine)]
+    );
+    if (rows.length === 0) throw errore(404, "Prodotto non trovato.");
+    return { success: true, prodotto: rows[0] };
 });
 
-// --- DELETE: Elimina un prodotto ---
-fastify.delete('/api/prodotti/:id', soloAdmin, async (request, reply) => {
-    try {
-        const { id } = request.params;
-        const prodottiAttuali = leggiProdottiDaFile();
-        const indice = prodottiAttuali.findIndex(p => p.id === parseInt(id));
-
-        if (indice === -1) {
-            return reply.code(404).send({ success: false, error: "Prodotto non trovato." });
-        }
-
-        prodottiAttuali.splice(indice, 1);
-        salvaProdottiSuFile(prodottiAttuali);
-
-        return { success: true };
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore durante l'eliminazione." });
-    }
+fastify.delete('/api/prodotti/:id', soloAdmin, async (request) => {
+    const { rowCount } = await db.query('DELETE FROM prodotti WHERE id = $1', [leggiId(request.params.id)]);
+    if (rowCount === 0) throw errore(404, "Prodotto non trovato.");
+    return { success: true };
 });
 
 // --- ROTTE CARRELLO ---
-fastify.get('/api/carrello', { preHandler: verificaTokenJWT }, async (request) => {
-    const catalogo = leggiProdottiDaFile();
-    return leggiCarrelliDaFile()
-        .filter(item => item.emailUtente === request.user.email)
-        .flatMap(item => {
-            const prodotto = catalogo.find(p => p.id === item.idProdotto);
-            return prodotto ? [{ idProdotto: prodotto.id, nome: prodotto.nome, prezzo: prodotto.prezzo, immagine: prodotto.immagine }] : [];
-        });
+fastify.get('/api/carrello', soloUtenti, async (request) => {
+    const { rows } = await db.query(
+        `SELECT p.id AS "idProdotto", p.nome, p.prezzo, p.immagine
+         FROM carrello c JOIN prodotti p ON p.id = c.prodotto_id
+         WHERE c.utente_id = $1 ORDER BY c.id`,
+        [request.user.id]
+    );
+    return rows;
 });
 
-fastify.post('/api/carrello', { preHandler: verificaTokenJWT }, async (request, reply) => {
-    const idProdotto = parseInt(request.body?.idProdotto);
-    const prodotto = leggiProdottiDaFile().find(p => p.id === idProdotto);
+fastify.post('/api/carrello', soloUtenti, async (request) => {
+    const id = leggiId(request.body?.idProdotto);
+    const { rows } = await db.query('SELECT nome, magazzino FROM prodotti WHERE id = $1', [id]);
+    if (rows.length === 0) throw errore(404, "Prodotto non trovato.");
+    if (rows[0].magazzino <= 0) throw errore(400, `Il prodotto "${rows[0].nome}" è esaurito.`);
 
-    if (!prodotto) {
-        return reply.code(404).send({ success: false, error: "Prodotto non trovato." });
-    }
-    if (prodotto.magazzino <= 0) {
-        return reply.code(400).send({ success: false, error: `Il prodotto "${prodotto.nome}" è esaurito.` });
-    }
-
-    const carrelli = leggiCarrelliDaFile();
-    carrelli.push({ emailUtente: request.user.email, idProdotto });
-    salvaCarrelliSuFile(carrelli);
+    await db.query('INSERT INTO carrello (utente_id, prodotto_id) VALUES ($1, $2)', [request.user.id, id]);
     return { success: true };
 });
 
-fastify.delete('/api/carrello/:idProdotto', { preHandler: verificaTokenJWT }, async (request, reply) => {
-    const idProdotto = parseInt(request.params.idProdotto);
-    const carrelli = leggiCarrelliDaFile();
-    const indice = carrelli.findIndex(item => item.emailUtente === request.user.email && item.idProdotto === idProdotto);
-
-    if (indice === -1) {
-        return reply.code(404).send({ success: false, error: "Elemento non trovato." });
-    }
-
-    carrelli.splice(indice, 1);
-    salvaCarrelliSuFile(carrelli);
+fastify.delete('/api/carrello/:idProdotto', soloUtenti, async (request) => {
+    const { rowCount } = await db.query(
+        `DELETE FROM carrello WHERE id =
+            (SELECT id FROM carrello WHERE utente_id = $1 AND prodotto_id = $2 LIMIT 1)`,
+        [request.user.id, leggiId(request.params.idProdotto)]
+    );
+    if (rowCount === 0) throw errore(404, "Elemento non trovato.");
     return { success: true };
-});
-
-// --- ROTTA ORDINI ADMIN ---
-fastify.get('/api/ordini-admin', soloAdmin, async (request, reply) => {
-    try {
-        return leggiOrdiniDaFile();
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore durante il recupero degli ordini admin."});
-    }
 });
 
 // --- ROTTE ORDINI ---
-fastify.get('/api/ordini', { preHandler: verificaTokenJWT }, async (request, reply) => {
-    try {
-        const ordini = leggiOrdiniDaFile();
-        const utenteLoggato = request.user;
-        const ordiniPersonali = ordini.filter(o => o.emailUtente.toLowerCase() === utenteLoggato.email.toLowerCase());
-        return ordiniPersonali;
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore durante il recupero degli ordini."});
+async function leggiOrdini(condizione = '', valori = []) {
+    const { rows } = await db.query(
+        `SELECT o.id, o.email_cliente AS "emailUtente", o.totale, o.data, o.stato,
+                COALESCE(
+                    json_agg(json_strip_nulls(json_build_object('idProdotto', r.prodotto_id, 'nome', r.nome, 'prezzo', r.prezzo)) ORDER BY r.id)
+                    FILTER (WHERE r.id IS NOT NULL), '[]'
+                ) AS prodotti
+         FROM ordini o LEFT JOIN righe_ordine r ON r.ordine_id = o.id
+         ${condizione}
+         GROUP BY o.id ORDER BY o.id`,
+        valori
+    );
+    return rows;
+}
+
+async function inserisciOrdine(client, { email, totale, stato, righe }) {
+    const { rows } = await client.query(
+        `INSERT INTO ordini (utente_id, email_cliente, totale, stato)
+         VALUES ((SELECT id FROM utenti WHERE LOWER(email) = LOWER($1)), $1, $2, $3) RETURNING id`,
+        [email, totale, stato || 'In lavorazione']
+    );
+    await inserisciRighe(client, rows[0].id, righe);
+    return rows[0].id;
+}
+
+async function inserisciRighe(client, idOrdine, righe) {
+    for (const riga of righe) {
+        const voce = typeof riga === 'string' ? { nome: riga } : riga;
+        await client.query(
+            `INSERT INTO righe_ordine (ordine_id, prodotto_id, nome, prezzo)
+             VALUES ($1, (SELECT id FROM prodotti WHERE id = $2), $3, $4)`,
+            [idOrdine, voce.idProdotto ?? null, voce.nome, voce.prezzo ?? null]
+        );
     }
+}
+
+fastify.get('/api/ordini-admin', soloAdmin, async () => leggiOrdini());
+
+fastify.get('/api/ordini', soloUtenti, async (request) => leggiOrdini('WHERE o.utente_id = $1', [request.user.id]));
+
+fastify.post('/api/ordini/checkout', soloUtenti, async (request) => {
+    const idOrdine = await db.transazione(async client => {
+        const { rows: articoli } = await client.query(
+            `DELETE FROM carrello c USING prodotti p
+             WHERE c.utente_id = $1 AND p.id = c.prodotto_id
+             RETURNING p.id AS "idProdotto", p.nome, p.prezzo`,
+            [request.user.id]
+        );
+        if (articoli.length === 0) throw errore(400, "Il carrello è vuoto.");
+
+        articoli.sort((a, b) => a.idProdotto - b.idProdotto);
+        for (const articolo of articoli) {
+            const { rowCount } = await client.query(
+                'UPDATE prodotti SET magazzino = magazzino - 1 WHERE id = $1 AND magazzino > 0',
+                [articolo.idProdotto]
+            );
+            if (rowCount === 0) throw errore(400, `Il prodotto "${articolo.nome}" è esaurito.`);
+        }
+
+        const centesimi = articoli.reduce((somma, a) => somma + Math.round(a.prezzo * 100), 0);
+        return inserisciOrdine(client, { email: request.user.email, totale: centesimi / 100, righe: articoli });
+    });
+
+    return { success: true, message: "Acquisto completato con successo!", ordineId: idOrdine };
 });
 
-fastify.post('/api/ordini/checkout', { preHandler: verificaTokenJWT }, async (request, reply) => {
-    try {
-        const ordini = leggiOrdiniDaFile();
-        const prodottiCatalogo = leggiProdottiDaFile();
-        const utenteLoggato = request.user; 
-
-        const carrelli = leggiCarrelliDaFile();
-        const elementiCarrello = carrelli.filter(item => item.emailUtente === utenteLoggato.email);
-
-        if (elementiCarrello.length === 0) {
-            return reply.code(400).send({ success: false, error: "Il carrello è vuoto." });
-        }
-
-        let totaleOrdine = 0;
-        const prodottiStrutturati = [];
-
-        for (const item of elementiCarrello) {
-            const prodottoInfo = prodottiCatalogo.find(p => p.id === item.idProdotto);
-            
-            if (!prodottoInfo) {
-                return reply.code(400).send({ success: false, error: "Un prodotto nel carrello non è più in vendita." });
-            }
-
-            if (prodottoInfo.magazzino <= 0) {
-                return reply.code(400).send({ success: false, error: `Il prodotto "${prodottoInfo.nome}" è esaurito.` });
-            }
-
-            prodottoInfo.magazzino -= 1;
-            totaleOrdine += parseFloat(prodottoInfo.prezzo);
-
-            prodottiStrutturati.push({
-                idProdotto: item.idProdotto,
-                nome: prodottoInfo.nome,
-                prezzo: parseFloat(prodottoInfo.prezzo)
-            });
-        }
-
-        salvaProdottiSuFile(prodottiCatalogo);
-
-        const nuovoOrdine = {
-            id: ordini.length > 0 ? ordini[ordini.length - 1].id + 1 : 1,
-            emailUtente: utenteLoggato.email,
-            prodotti: prodottiStrutturati,
-            totale: parseFloat(totaleOrdine.toFixed(2)),
-            data: new Date().toISOString(),
-            stato: "In lavorazione"
-        };
-
-        ordini.push(nuovoOrdine);
-        salvaOrdiniSuFile(ordini);
-
-        salvaCarrelliSuFile(carrelli.filter(item => item.emailUtente !== utenteLoggato.email));
-
-        return { success: true, message: "Acquisto completato con successo!", ordineId: nuovoOrdine.id };
-    } catch (error) {
-        console.error("Errore nel checkout:", error);
-        return reply.code(500).send({ success: false, error: "Errore interno durante il checkout." });
+fastify.post('/api/ordini', soloAdmin, async (request) => {
+    const { emailUtente, prodotti, totale, stato } = request.body || {};
+    if (!emailUtente || !Array.isArray(prodotti) || prodotti.length === 0) {
+        throw errore(400, "Dati ordine non validi.");
     }
+
+    const idOrdine = await db.transazione(client =>
+        inserisciOrdine(client, { email: emailUtente, totale: Number(totale) || 0, stato, righe: prodotti }));
+
+    return { success: true, message: "Ordine effettuato con successo!", ordineId: idOrdine };
 });
 
+fastify.put('/api/ordini/:id', soloAdmin, async (request) => {
+    const id = leggiId(request.params.id);
+    const { emailUtente, prodotti, totale, stato } = request.body || {};
 
-fastify.post('/api/ordini', soloAdmin, async (request, reply) => {
-    try {
-        const ordini = leggiOrdiniDaFile();
-        const { emailUtente, prodotti, totale, stato } = request.body;
+    await db.transazione(async client => {
+        const { rowCount } = await client.query(
+            `UPDATE ordini SET
+                email_cliente = COALESCE($2, email_cliente),
+                utente_id = CASE WHEN $2::text IS NULL THEN utente_id
+                                 ELSE (SELECT id FROM utenti WHERE LOWER(email) = LOWER($2)) END,
+                totale = COALESCE($3, totale),
+                stato = COALESCE($4, stato)
+             WHERE id = $1`,
+            [id, emailUtente || null, totale ?? null, stato || null]
+        );
+        if (rowCount === 0) throw errore(404, "Ordine non trovato.");
 
-        if (!emailUtente || !Array.isArray(prodotti) || prodotti.length === 0) {
-            return reply.code(400).send({ success: false, error: "Dati ordine non validi." });
+        if (prodotti) {
+            await client.query('DELETE FROM righe_ordine WHERE ordine_id = $1', [id]);
+            await inserisciRighe(client, id, Array.isArray(prodotti) ? prodotti : [prodotti]);
         }
+    });
 
-        const nuovoOrdine = {
-            id: ordini.length > 0 ? ordini[ordini.length - 1].id + 1 : 1,
-            emailUtente,
-            prodotti: normalizzaProdotti(prodotti),
-            totale: parseFloat(totale) || 0,
-            data: new Date().toISOString(),
-            stato: stato || "In lavorazione"
-        };
-
-        ordini.push(nuovoOrdine);
-        salvaOrdiniSuFile(ordini);
-
-        return { success: true, message: "Ordine effettuato con successo!", ordineId: nuovoOrdine.id };
-    } catch (error) {
-        console.error(error);
-        return reply.code(500).send({ success: false, error: "Errore durante il salvataggio dell'ordine." });
-    }
+    const [ordine] = await leggiOrdini('WHERE o.id = $1', [id]);
+    return { success: true, ordine };
 });
 
-fastify.put('/api/ordini/:id', soloAdmin, async (request, reply) => {
-    try {
-        const { id } = request.params;
-        const { emailUtente, prodotti, totale, stato } = request.body;
-
-        const ordiniAttuali = leggiOrdiniDaFile();
-        const ordine = ordiniAttuali.find(o => o.id === parseInt(id));
-
-        if (!ordine) {
-            return reply.code(404).send({ success: false, error: "Ordine non trovato."});
-        }
-
-        if (emailUtente) ordine.emailUtente = emailUtente;
-        if (prodotti) ordine.prodotti = normalizzaProdotti(prodotti);
-        if (totale !== undefined) ordine.totale = parseFloat(totale);
-        if (stato) ordine.stato = stato;
-
-        salvaOrdiniSuFile(ordiniAttuali);
-
-        return { success: true, ordine };
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore durante la modifica dell'ordine."});
-    }
+fastify.delete('/api/ordini/:id', soloAdmin, async (request) => {
+    const { rowCount } = await db.query('DELETE FROM ordini WHERE id = $1', [leggiId(request.params.id)]);
+    if (rowCount === 0) throw errore(404, "Ordine non trovato.");
+    return { success: true };
 });
 
-fastify.delete('/api/ordini/:id', soloAdmin, async (request, reply) => {
-    try {
-        const { id } = request.params;
-        const ordiniAttuali = leggiOrdiniDaFile();
-        const indice = ordiniAttuali.findIndex(o => o.id === parseInt(id));
-
-        if (indice === -1) {
-            return reply.code(404).send({ success: false, error: "Ordine non trovato."});
-        }
-
-        ordiniAttuali.splice(indice, 1);
-        salvaOrdiniSuFile(ordiniAttuali);
-
-        return { success: true };
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore durante l'eliminazione dell'ordine."});
-    }
-})
-
-
-fastify.get('/api/utenti', soloAdmin, async (request, reply) => {
-    try {
-        const utenti = leggiUtentiDaFile();
-        return utenti.map(u => ({
-            id: u.id,
-            username: u.username,
-            email: u.email,
-            isAdmin: u.isAdmin
-        }));
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore nel recupero degli utenti."});
-    }
-})
-
-fastify.post('/api/utenti', soloAdmin, async (request, reply) => {
-    try {
-        const { username, email, password, isAdmin } = request.body;
-
-        if (!username || !email || !password ) {
-            return reply.code(400).send({ success: false, error: "Username, email e password sono obbligatori."});
-        }
-
-        const utenti = leggiUtentiDaFile();
-
-        const emailEsistente = utenti.some(u => u.email.toLowerCase() === email.toLowerCase());
-        if (emailEsistente) {
-            return reply.code(400).send({ success: false, error: "Email già registrata."});
-        }
-
-        const nuovoId = utenti.length > 0 ? Math.max(...utenti.map(u => u.id)) + 1 : 1;
-
-        const nuovoUtente = {
-            id: nuovoId,
-            username,
-            email,
-            password: cifraPassword(password),
-            isAdmin: isAdmin || false
-        };
-
-        utenti.push(nuovoUtente);
-        salvaUtentiSuFile(utenti);
-
-        return { success: true, utente: { id: nuovoId, username, email, isAdmin: nuovoUtente.isAdmin } };
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore nella creazione dell'utente"});
-    }
-})
-
-fastify.put('/api/utenti/:id', soloAdmin, async (request, reply) => {
-    try {
-        const { id } = request.params;
-        const { username, email, password, isAdmin } = request.body;
-
-        const utenti = leggiUtentiDaFile();
-        const utente = utenti.find(u => u.id === parseInt(id));
-
-        if (!utente) {
-            return reply.code(404).send({ success: false, error: "Utente non trovato."});
-        }
-
-        if (email && email.toLowerCase() !== utente.email.toLowerCase()) {
-            const emailEsistente = utenti.some(u => u.email.toLowerCase() === email.toLowerCase());
-            if (emailEsistente) {
-                return reply.code(400).send({ success: false, error: "Email già utilizzata da un altro utente."});
-            }
-            utente.email = email;
-        }
-
-        if (utente.id === 1 && isAdmin === false) {
-            return reply.code(400).send({ success: false, error: "L'account Admin principale deve restare amministratore."});
-        }
-
-        if (username) utente.username = username;
-                if (password) utente.password = cifraPassword(password);
-        if (isAdmin !== undefined) utente.isAdmin = isAdmin;
-
-        salvaUtentiSuFile(utenti);
-        return { success: true, message: "Utente aggiornato con successo."};
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore durante la modifica dell'utente."});
-    }
+// --- ROTTE UTENTI ---
+fastify.get('/api/utenti', soloAdmin, async () => {
+    const { rows } = await db.query('SELECT id, username, email, is_admin AS "isAdmin" FROM utenti ORDER BY id');
+    return rows;
 });
 
-fastify.delete('/api/utenti/:id', soloAdmin, async (request, reply) => {
-    try {
-        const { id } = request.params;
-        const utenti = leggiUtentiDaFile();
-        const indice = utenti.findIndex(u => u.id === parseInt(id));
+fastify.post('/api/utenti', soloAdmin, async (request) => {
+    const { username, email, password } = request.body || {};
+    if (!username || !email || !password) throw errore(400, "Username, email e password sono obbligatori.");
 
-        if (indice === -1) {
-            return reply.code(404).send({ success: false, error: "Utente non trovato."});
-        }
-
-        if (utenti[indice].id === 1) {
-            return reply.code(400).send({ success: false, error: "Non puoi eliminare l'account Admin principale!"});
-        }
-
-        utenti.splice(indice, 1);
-        salvaUtentiSuFile(utenti);
-
-        return { success: true, message: "Utente eliminato." };
-    } catch (error) {
-        return reply.code(500).send({ success: false, error: "Errore durante l'eliminazione dell'utente"});
-    }
+    return { success: true, utente: await creaUtente(request.body) };
 });
 
-leggiOrdiniDaFile();
-leggiUtentiDaFile();
+fastify.put('/api/utenti/:id', soloAdmin, async (request) => {
+    const id = leggiId(request.params.id);
+    const { username, email, password, isAdmin } = request.body || {};
+    if (id === 1 && isAdmin === false) throw errore(400, "L'account Admin principale deve restare amministratore.");
+
+    const { rowCount } = await db.query(
+        `UPDATE utenti SET
+            username = COALESCE($2, username),
+            email = COALESCE($3, email),
+            password_hash = COALESCE($4, password_hash),
+            is_admin = COALESCE($5, is_admin)
+         WHERE id = $1`,
+        [id, username || null, email || null, password ? await creaHash(password) : null, isAdmin ?? null]
+    );
+    if (rowCount === 0) throw errore(404, "Utente non trovato.");
+    return { success: true, message: "Utente aggiornato con successo."};
+});
+
+fastify.delete('/api/utenti/:id', soloAdmin, async (request) => {
+    const id = leggiId(request.params.id);
+    if (id === 1) throw errore(400, "Non puoi eliminare l'account Admin principale!");
+
+    const { rowCount } = await db.query('DELETE FROM utenti WHERE id = $1', [id]);
+    if (rowCount === 0) throw errore(404, "Utente non trovato.");
+    return { success: true, message: "Utente eliminato." };
+});
 
 const start = async () => {
     try {
         await fastify.listen({ port: 3000 });
         console.log("Server in ascolto su http://localhost:3000");
     } catch (err) {
-        fastify.log.error(err);
+        if (err.code === 'ECONNREFUSED' || err.errors?.some(e => e.code === 'ECONNREFUSED')) {
+            console.error("Database non raggiungibile: apri Docker Desktop e lancia \"docker compose up -d\".");
+        } else {
+            console.error(err);
+        }
         process.exit(1);
     }
 };
