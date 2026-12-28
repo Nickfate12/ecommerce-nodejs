@@ -1,0 +1,30 @@
+[
+  {
+    "id": 1,
+    "nome": "Prodotto Esempio 1",
+    "prezzo": 89.99,
+    "descrizione": "Descrizione Prodotto Esempio 1.",
+    "magazzino": 24
+  },
+  {
+    "id": 2,
+    "nome": "Prodotto Esempio 2",
+    "prezzo": 49.99,
+    "descrizione": "Descrizione Prodotto Esempio 2.",
+    "magazzino": 14
+  },
+  {
+    "id": 3,
+    "nome": "Prodotto Esempio 3",
+    "prezzo": 249.99,
+    "descrizione": "Descrizione Prodotto Esempio 3.",
+    "magazzino": 5
+  },
+  {
+    "id": 4,
+    "nome": "Prodotto Prova Inserimento 1",
+    "prezzo": 23.99,
+    "descrizione": "Prova inserimento",
+    "magazzino": 2
+  }
+]

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pannello Amministratore</title>
+    <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+    <header class="navbar">
+        <nav class="nav-container">
+            <div class="nav-links">
+                <a href="../homepage/homepage.html">Home</a>
+                <a href="../prodotti/prodotti.html">Prodotti</a>
+                <a href="#" id="apri-carrello-link">Carrello</a>
+                <a href="../ordini/ordini.html">Ordini</a>
+                <a href="admin.html" class="active">Pannello Admin</a>
+            </div>
+            <div class="nav-user-zone">
+                <span id="user-display" class="colore-admin">Admin</span>
+                <button id="logout-btn">Logout</button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="main-content">
+        <div class="admin-container">
+            <h2 class="admin-title">Gestione Piattaforma E-Commerce</h2>
+
+            <div class="accordion-section" style="margin-bottom: 20px">
+                <button type="button" class="accordion-btn" onclick="toggleSezione('sezione-prodotti', this)">
+                    <span>GESTIONE CATALOGO PRODOTTI</span>
+                    <span class="freccia">▼</span>
+                </button>
+            
+
+                <div id="sezione-prodotti" class="accordion-content" style="display: none;">
+
+                    <section class="admin-section border-giallo">
+                        <h3>Inserisci / Modifica Articolo</h3>
+                        <form id="form-aggiungi-prodotto">
+                            <div class="form-group">
+                                <label>Nome Prodotto:</label>
+                                <input type="text" id="admin-nome" placeholder="Es. Tastiera Meccanica" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Prezzo (€):</label>
+                                <input type="number" id="admin-prezzo" step="0.01" placeholder="Es. 89.99" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Descrizione:</label>
+                                <textarea id="admin-descrizione" rows="2" placeholder="Inserisci descrizione prodotto"></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Quantità in Magazzino:</label>
+                                <input type="number" id="admin-magazzino" placeholder="Es. 10" required>
+                            </div>
+
+                            <button id="submit-btn" type="submit" class="hero-btn">Pubblica Prodotto nel Catalogo</button>
+                        </form>
+                    </section>
+
+                    <section class="admin-section">
+                        <h3>Prodotti in Vetrina</h3>
+
+                        <div class="table-wrapper">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nome</th>
+                                        <th>Prezzo</th>
+                                        <th style="text-align: center;">Magazzino</th>
+                                        <th style="text-align: center;">Azioni</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabella-prodotti-admin"></tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                </div>
+            </div>
+            <div class="accordion-section" style="margin-bottom: 20px;">
+
+                <button type="button" class="accordion-btn" onclick="toggleSezione('sezione-ordini', this)">
+                    <span>GESTIONE ORDINI CLIENTI</span>
+                    <span class="freccia">▼</span>
+                </button>
+
+                <div id="sezione-ordini" class="accordion-content" style="display: none;">
+                    <section class="admin-section border-giallo" style="margin-top: 20px;">
+                        <h3>Inserisci Ordine Manualmente</h3>
+                        <form id="form-aggiungi-ordine">
+                            <div class="form-group">
+                                <label>Email Cliente:</label>
+                                <input type="email" id="ordine-email" placeholder="Inserisci Email Cliente" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Articoli Acquistati (separati da virgola o a capo)</label>
+                                <textarea id="ordine-prodotti" rows="2" placeholder="Es. Tastiera Meccanica, Mouse" required></textarea>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Totale Speso (€):</label>
+                                <input type="number" id="ordine-totale" step="0.01" placeholder="Es. 89.99" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Stato Ordine:</label>
+                                <select id="ordine-stato" style="width: 100%; padding: 8px; background: #2b2b2b; color: #fff; border: 1px solid #444; border-radius: 4px;">
+                                    <option value="In lavorazione">In lavorazione</option>
+                                    <option value="Spedito">Spedito</option>
+                                    <option value="Consegnato">Consegnato</option>
+                                </select>
+                            </div>
+
+                            <button id="submit-ordine-btn" type="submit" class="hero-btn">Registra Ordine nel Sistema</button>
+                        </form>
+                    </section>
+
+                    <section class="admin-section">
+                        <h3>Registro Ordini Ricevuti</h3>
+                        <div class="table-wrapper">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID Ordine</th>
+                                        <th>Cliente (Email)</th>
+                                        <th>Articoli Acquistati</th>
+                                        <th>Totale Speso</th>
+                                        <th style="text-align: center;">Stato</th>
+                                        <th style="text-align: center;">Azioni</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabella-ordini-admin"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+            <div class="accordion-section" style="margin-bottom: 20px">
+                <button type="button" class="accordion-btn" onclick="toggleSezione('sezione-utenti', this)">
+                    GESTIONE PROFILI UTENTI
+                    <span class="freccia">▼</span>
+                </button>
+                
+                <div id="sezione-utenti" class="accordion-content" style="display: none;">
+                    <section class="admin-section border-giallo">
+                        <h3 id="form-utente-titolo">Aggiungi Nuovo Utente nel Sistema</h3>
+                        <div class="form-utente-container">
+                            <input type="hidden" id="utente-id">
+                            <div class="form-group-orizzontale">
+                                <input class="admin-input" id="utente-username" placeholder="Nome Utente / Username" type="text">
+                                <input class="admin-input" id="utente-email" placeholder="Indirizzo E-Mail" type="email">
+                                <input class="admin-input" id="utente-password" placeholder="Password Account" type="password">
+                            </div>
+                            <div class="form-actions-utenti">
+                                <label class="checkbox-admin-label">
+                                    <input type="checkbox" id="utente-is-admin"> Assegna Ruolo Amministratore (Admin)
+                                </label>
+                                <div class="btn-group-utenti">
+                                    <button id="btn-salva-utente" class="hero-btn btn-salva">Salva Utente</button>
+                                    <button id="btn-annulla-utente" class="hero-btn btn-annulla" style="display: none;">Annulla</button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="admin-section">
+                        <h3>Registro Utenti Iscritti</h3>
+                        <div class="table-wrapper">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>ID Utente</th>
+                                        <th>Username</th>
+                                        <th>Email Account</th>
+                                        <th>Ruolo / Permessi</th>
+                                        <th style="text-align: center;">Azioni</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabella-utenti-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div> 
+            </div>
+        </div>
+    </main>
+
+    <div id="notifica-container" style="position: fixed; bottom: 20px; right: 20px; z-index: 1000;"></div>
+
+    <script src="../carrello-globale.js"></script>
+    <script src="admin-script.js"></script>
+    
+</body>
+</html>

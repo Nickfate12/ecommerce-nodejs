@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <link rel="stylesheet" href="../style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carrello</title>
+</head>
+<body>
+
+    <header class="navbar">
+        <nav class="nav-container">
+            <div class="nav-links">
+                <a href="../homepage/homepage.html">Home</a>
+                <a href="../prodotti/prodotti.html">Prodotti</a>
+                <a href="carrello.html" class="active">Carrello</a>
+                <a href="../ordini/ordini.html">Ordini</a>
+            </div>
+            
+            <div class="nav-user-zone">
+                <span id="user-display"></span>
+                <button id="logout-btn">Logout</button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="main-content">
+        <section class="featured-section">
+            <h2 class="section-title">Il tuo Carrello</h2>
+            
+            <div class="cart-container">
+                <div class="cart-table-wrapper">
+                    <table class="cart-table">
+                        <thead>
+                            <tr>
+                                <th>Prodotto</th>
+                                <th>Prezzo</th>
+                                <th>Azione</th>
+                            </tr>
+                        </thead>
+                        <tbody id="corpo-carrello">
+                        </tbody>
+                    </table>
+                    
+                    <div id="carrello-vuoto-msg" style="display: none; text-align: center; padding: 30px; color: #aaa;">
+                        Il tuo carrello è vuoto. Torna ai <a href="../prodotti/prodotti.html" style="color: #00cc66;">prodotti</a> per aggiungere articoli!
+                    </div>
+                </div>
+
+                <div class="cart-summary">
+                    <h3>Riepilogo Ordine</h3>
+                    <div class="summary-row">
+                        <span>Prodotti:</span>
+                        <span id="conteggio-prodotti">0</span>
+                    </div>
+                    <div class="summary-row total-row">
+                        <span>Totale:</span>
+                        <span id="totale-carrello">0,00€</span>
+                    </div>
+                    <button id="checkout-btn" class="hero-btn">Acquista Ora</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="carrello-script.js"></script>
+</body>
+</html>
