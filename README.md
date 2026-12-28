@@ -43,6 +43,7 @@ I test usano una cartella temporanea e non modificano i dati del progetto.
 - carrello salvato sul server
 - acquisto con controllo del magazzino
 - cronologia degli ordini
+- tema chiaro e scuro, adatto anche al telefono
 
 **Amministratore**
 
@@ -60,6 +61,6 @@ I test usano una cartella temporanea e non modificano i dati del progetto.
 
 È un progetto didattico pensato per girare in locale:
 
-- le password sono cifrate con SHA-256 senza salt (in un sito vero si userebbe `scrypt` o `bcrypt`);
+- le password sono salvate come hash SHA-256 senza salt (in un sito vero si userebbe `scrypt` o `bcrypt`);
 - i file JSON non sono adatti a molti utenti contemporanei (servirebbe un database);
 - il server accetta richieste da qualsiasi origine.

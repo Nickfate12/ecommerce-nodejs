@@ -27,17 +27,15 @@ async function caricaTabellaProdottiAdmin() {
             const riga = document.createElement('tr');
 
             riga.innerHTML = `
-                <td>#${prodotto.id}</td>
-                <td><strong>${escapeHTML(prodotto.nome)}</strong><br><small style="color: #aaa;">${escapeHTML(prodotto.descrizione || 'Nessuna descrizione')}</small></td>
-                <td style="color: #00cc66;">${prodotto.prezzo.toFixed(2).replace('.', ',')}€</td>
-                <td style="text-align: center;">${prodotto.magazzino} pz</td>
-                <td style="text-align: center; display: flex; gap: 10px; justify-content: center;">
-                    <button type="button" class="btn-modifica-admin" style="background-color: #ffcc00; color: black; border: 0; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold;">
-                        Modifica
-                    </button>
-                    <button type="button" class="btn-elimina-admin" style="background-color: #dc3545; color: white; border: 0; padding: 6px 12px; border-radius: 4px; cursor: pointer;">
-                        Elimina
-                    </button>
+                <td>${fotoProdotto(prodotto.immagine)}</td>
+                <td><strong>${escapeHTML(prodotto.nome)}</strong><br><small>${escapeHTML(prodotto.descrizione || 'Nessuna descrizione')}</small></td>
+                <td>${formattaPrezzo(prodotto.prezzo)}</td>
+                <td>${prodotto.magazzino} pz</td>
+                <td>
+                    <div class="azioni">
+                        <button type="button" class="btn btn-secondario btn-piccolo btn-modifica-admin">Modifica</button>
+                        <button type="button" class="btn btn-pericolo btn-piccolo btn-elimina-admin">Elimina</button>
+                    </div>
                 </td>
             `;
 
@@ -54,7 +52,7 @@ async function caricaTabellaProdottiAdmin() {
 
     } catch (error) {
         console.error("Errore:", error);
-        tabellaProdotti.innerHTML = `<tr><td colspan="5" style="text-align: center; color: red; padding: 20px;">Impossibile connettersi al server.</td></tr>`;
+        tabellaProdotti.innerHTML = `<tr><td colspan="5">Impossibile connettersi al server.</td></tr>`;
     }
 }
 
@@ -69,16 +67,15 @@ function avviaModificaProdotto(prodotto) {
     document.getElementById('admin-prezzo').value = prodotto.prezzo;
     document.getElementById('admin-descrizione').value = prodotto.descrizione || "";
     document.getElementById('admin-magazzino').value = prodotto.magazzino || 0;
+    document.getElementById('admin-immagine').value = prodotto.immagine || 'generico';
 
-    btnInviaForm.innerText = "Salva Modifiche Prodotto";
-    btnInviaForm.style.backgroundColor = "#00cc66";
+    btnInviaForm.innerText = "Salva modifiche";
 }
 
 function resettaStatoForm() {
     idProdottoInModifica = null;
     formAggiungi.reset();
-    btnInviaForm.innerText = "Pubblica Prodotto nel Catalogo";
-    btnInviaForm.style.backgroundColor = "#ffcc00";
+    btnInviaForm.innerText = "Pubblica prodotto";
 }
 
 if (formAggiungi) {
@@ -114,7 +111,8 @@ if (formAggiungi) {
                     nome: nomeIn,
                     prezzo: PrezzoIn,
                     descrizione: descrizioneIn,
-                    magazzino: magazzinoIn
+                    magazzino: magazzinoIn,
+                    immagine: document.getElementById('admin-immagine').value
                 })
             });
 
@@ -160,24 +158,19 @@ async function eliminaProdottoAdminPannello(idProdotto) {
     }
 }
 
-function toggleSezione(idSezione, bottone) {
-    const sezione = document.getElementById(idSezione);
-    const freccia = bottone.querySelector('.freccia');
-
-    if (sezione.style.display === "none") {
-        sezione.style.display = "block";
-        freccia.innerText = "▲";
-        bottone.classList.add('attivo');
-
-        if (idSezione === 'sezione-ordini') {
-            caricaTabellaOrdiniAdmin();
-        }
-    } else {
-        sezione.style.display = "none";
-        freccia.innerText = "▼";
-        bottone.classList.remove('attivo');
-    }
+function mostraSezione(idSezione) {
+    document.querySelectorAll('.sezione-admin').forEach(sezione => {
+        sezione.hidden = sezione.id !== idSezione;
+    });
+    document.querySelectorAll('[data-sezione]').forEach(bottone => {
+        bottone.classList.toggle('attivo', bottone.dataset.sezione === idSezione);
+    });
+    if (idSezione === 'sezione-ordini') caricaTabellaOrdiniAdmin();
 }
+
+document.querySelectorAll('[data-sezione]').forEach(bottone => {
+    bottone.addEventListener('click', () => mostraSezione(bottone.dataset.sezione));
+});
 
 async function caricaTabellaOrdiniAdmin() {
     try {
@@ -197,7 +190,7 @@ async function caricaTabellaOrdiniAdmin() {
                 ordine.prodotti.forEach(p => {
                     if (typeof p === 'object' && p !== null) {
                         const qta = p.quantita || 1;
-                        const prc = p.prezzo ? ` - <span style="color: #00cc66;">${formattaPrezzo(p.prezzo)} cad.</span>` : "";
+                        const prc = p.prezzo ? ` - <span>${formattaPrezzo(p.prezzo)} cad.</span>` : "";
                         stringaProdotti += `• <strong>${escapeHTML(p.nome)}</strong> (x${qta})${prc}<br>`;
                     } else {
                         stringaProdotti += `• ${escapeHTML(p)} (x1)<br>`;
@@ -213,11 +206,11 @@ async function caricaTabellaOrdiniAdmin() {
             tr.innerHTML = `
                 <td><strong>#${ordine.id}</strong></td>
                 <td>${escapeHTML(ordine.emailUtente || 'N/D')}</td>
-                <td><div style="text-align: left; font-size: 0.9rem;">${stringaProdotti}</div></td>
-                <td style="color: #ffcc00; font-weight: bold;">${totaleOrdine}</td>
+                <td>${stringaProdotti}</td>
+                <td><strong>${totaleOrdine}</strong></td>
                 <td><small>${dataFormattata}</small></td>
                 <td>
-                    <select onchange="cambiaStatoOrdine(${ordine.id}, this.value)" style="background: #222; color: #fff; padding: 4px; border-radius: 4px; border: 1px solid #444; font-size:0.85rem;">
+                    <select onchange="cambiaStatoOrdine(${ordine.id}, this.value)">
                         <option value="In lavorazione" ${ordine.stato === 'In lavorazione' ? 'selected' : ''}>In lavorazione</option>
                         <option value="Spedito" ${ordine.stato === 'Spedito' ? 'selected' : ''}>Spedito</option>
                         <option value="Consegnato" ${ordine.stato === 'Consegnato' ? 'selected' : ''}>Consegnato</option>
@@ -225,7 +218,7 @@ async function caricaTabellaOrdiniAdmin() {
                     </select>
                 </td>
                 <td>
-                    <button onclick="eliminaOrdineAdmin(${ordine.id})" class=\"hero-btn\" style=\"background-color: #ff3333; padding: 4px 8px; font-size: 0.8rem; margin: 0;\">Elimina</button>
+                    <button type="button" onclick="eliminaOrdineAdmin(${ordine.id})" class="btn btn-pericolo btn-piccolo">Elimina</button>
                 </td>
             `;
             tabellaOrdini.appendChild(tr);
@@ -344,10 +337,12 @@ async function caricaUtenti() {
                 <td>${u.id}</td>
                 <td>${escapeHTML(u.username)}</td>
                 <td>${escapeHTML(u.email)}</td>
-                <td><span class="${u.isAdmin ? 'colore-admin' : 'colore-cliente'}">${u.isAdmin ? 'Admin' : 'Cliente'}</span></td>
-                <td style="text-align: center;">
-                    <button class="btn-tabella btn-modifica-ut">Modifica</button>
-                    <button class="btn-tabella btn-elimina-ut">Elimina</button>
+                <td><span class="${u.isAdmin ? 'colore-admin' : ''}">${u.isAdmin ? 'Admin' : 'Cliente'}</span></td>
+                <td>
+                    <div class="azioni">
+                        <button type="button" class="btn btn-secondario btn-piccolo btn-modifica-ut">Modifica</button>
+                        <button type="button" class="btn btn-pericolo btn-piccolo btn-elimina-ut">Elimina</button>
+                    </div>
                 </td>
             `;
             tr.querySelector('.btn-modifica-ut').addEventListener('click', () => preparaModificaUtente(u.id, u.username, u.email, u.isAdmin));
@@ -495,7 +490,6 @@ async function avviaPannello() {
     const prodotti = await (await fetch('http://localhost:3000/api/prodotti')).json();
     const prodotto = prodotti.find(p => p.id === idDaModificare);
     if (prodotto) {
-        toggleSezione('sezione-prodotti', document.querySelector('.accordion-btn'));
         avviaModificaProdotto(prodotto);
     }
 }

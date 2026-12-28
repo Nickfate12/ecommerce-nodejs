@@ -117,9 +117,10 @@ function leggiProdottiDaFile() {
     try {
         if (!fs.existsSync(FILE_DATABASE_PRODOTTI)) {
             const prodottiIniziali = [
-                { id: 1, nome: "Prodotto Esempio 1", prezzo: 89.99, descrizione: "Descrizione Prodotto Esempio 1.", magazzino: 10},
-                { id: 2, nome: "Prodotto Esempio 2", prezzo: 49.99, descrizione: "Descrizione Prodotto Esempio 2.", magazzino: 15},
-                { id: 3, nome: "Prodotto Esempio 3", prezzo: 249.99, descrizione: "Descrizione Prodotto Esempio 3.", magazzino: 5},
+                { id: 1, nome: "Tastiera meccanica", prezzo: 89.99, descrizione: "Interruttori silenziosi, layout italiano.", magazzino: 10, immagine: "tastiera" },
+                { id: 2, nome: "Mouse senza filo", prezzo: 49.99, descrizione: "Leggero, batteria fino a 70 giorni.", magazzino: 15, immagine: "mouse" },
+                { id: 3, nome: "Cuffie chiuse", prezzo: 249.99, descrizione: "Cuscinetti morbidi e microfono staccabile.", magazzino: 5, immagine: "cuffie" },
+                { id: 4, nome: "Cassa da scrivania", prezzo: 23.99, descrizione: "Bluetooth, con bassi che si sentono.", magazzino: 8, immagine: "cassa" }
             ];
             fs.writeFileSync(FILE_DATABASE_PRODOTTI, JSON.stringify(prodottiIniziali, null, 2), 'utf8');
             return prodottiIniziali;
@@ -156,6 +157,12 @@ function salvaCarrelliSuFile(carrelli) {
     } catch (error) {
         console.error("Errore nel salvataggio del database carrelli JSON:", error);
     }
+}
+
+const IMMAGINI = ['tastiera', 'mouse', 'cuffie', 'cassa', 'generico'];
+
+function scegliImmagine(immagine) {
+    return IMMAGINI.includes(immagine) ? immagine : 'generico';
 }
 
 function normalizzaProdotti(prodotti) {
@@ -246,7 +253,7 @@ fastify.get('/api/prodotti', async (request, reply) => {
 // --- POST: Aggiungi un prodotto ---
 fastify.post('/api/prodotti', soloAdmin, async (request, reply) => {
     try {
-        const { nome, prezzo, descrizione, magazzino } = request.body;
+        const { nome, prezzo, descrizione, magazzino, immagine } = request.body;
 
         if (!nome || prezzo == undefined || !descrizione || magazzino === undefined) {
             return reply.code(400).send({ success: false, error: "Tutti i campi sono obbligatori."});
@@ -259,7 +266,8 @@ fastify.post('/api/prodotti', soloAdmin, async (request, reply) => {
             nome: nome,
             prezzo: parseFloat(prezzo),
             descrizione: descrizione,
-            magazzino: parseInt(magazzino)
+            magazzino: parseInt(magazzino),
+            immagine: scegliImmagine(immagine)
         };
 
         GuideAttuali.push(nuovoProdotto);
@@ -275,7 +283,7 @@ fastify.post('/api/prodotti', soloAdmin, async (request, reply) => {
 fastify.put('/api/prodotti/:id', soloAdmin, async (request, reply) => {
     try {
         const { id } = request.params;
-        const { nome, prezzo, descrizione, magazzino } = request.body;
+        const { nome, prezzo, descrizione, magazzino, immagine } = request.body;
 
         const prodottiAttuali = leggiProdottiDaFile();
         const prodotto = prodottiAttuali.find(p => p.id === parseInt(id));
@@ -287,6 +295,7 @@ fastify.put('/api/prodotti/:id', soloAdmin, async (request, reply) => {
         if (prezzo !== undefined) prodotto.prezzo = parseFloat(prezzo);
         if (descrizione) prodotto.descrizione = descrizione;
         if (magazzino !== undefined) prodotto.magazzino = parseInt(magazzino);
+        if (immagine !== undefined) prodotto.immagine = scegliImmagine(immagine);
 
         salvaProdottiSuFile(prodottiAttuali);
 
@@ -323,7 +332,7 @@ fastify.get('/api/carrello', { preHandler: verificaTokenJWT }, async (request) =
         .filter(item => item.emailUtente === request.user.email)
         .flatMap(item => {
             const prodotto = catalogo.find(p => p.id === item.idProdotto);
-            return prodotto ? [{ idProdotto: prodotto.id, nome: prodotto.nome, prezzo: prodotto.prezzo }] : [];
+            return prodotto ? [{ idProdotto: prodotto.id, nome: prodotto.nome, prezzo: prodotto.prezzo, immagine: prodotto.immagine }] : [];
         });
 });
 

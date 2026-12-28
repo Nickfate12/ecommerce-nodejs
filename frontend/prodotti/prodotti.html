@@ -3,51 +3,48 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Prodotti</title>
+    <title>Prodotti | banco.</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../style.css">
+    <script src="../tema.js"></script>
 </head>
 <body>
-
     <header class="navbar">
-        <nav class="nav-container">
+        <nav class="contenitore">
+            <a class="logo" href="../homepage/homepage.html">banco.</a>
             <div class="nav-links">
                 <a href="../homepage/homepage.html">Home</a>
-                <a href="prodotti.html" class="active">Prodotti</a>
-                <a href="#" id="apri-carrello-link">Carrello</a>
+                <a href="../prodotti/prodotti.html" class="active">Prodotti</a>
+                <a href="#" id="apri-carrello-link">Carrello<span id="conteggio-carrello"></span></a>
                 <a href="../ordini/ordini.html">Ordini</a>
             </div>
-            
             <div class="nav-user-zone">
                 <span id="user-display"></span>
-                <button id="logout-btn">Logout</button>
+                <button type="button" class="btn btn-secondario btn-tondo btn-piccolo btn-tema"></button>
+                <button type="button" id="logout-btn" class="btn btn-secondario btn-piccolo">Esci</button>
             </div>
         </nav>
     </header>
 
-    <main class="main-content">
-        
-        <section class="featured-section">
-            <h2 class="section-title">Il nostro Catalogo</h2>
-            <div class="products-grid" id="catalogo-completo"></div>
-        </section>
-
+    <main class="contenitore">
+        <h1 class="titolo-pagina">Il catalogo</h1>
+        <div class="products-grid" id="catalogo-completo"></div>
     </main>
 
     <div id="carrello-modal" class="modal-overlay">
-        <div class="modal-content">
-            <button id="chiudi-carrello" class="modal-close">&times;</button>
-            <h2 style="color: #ffcc00; margin-top: 0;">Carrello</h2>
-            <div id="lista-elementi-carrello" class="modal-cart-items"></div>
-            <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center;">
-                <h3 style="margin: 0;">Totale: <span id="totale-modale-carrello" style="color: #00cc66;">0,00€</span></h3>
-                <button id="checkout-modal-btn" class="hero-btn" style="background-color: #00cc66; color: #000; padding: 10px 20px; border: 0; cursor: pointer;">
-                    Acquista ora
-                </button>
+        <aside class="modal-content" aria-label="Carrello">
+            <div class="riga">
+                <h2>Il tuo carrello</h2>
+                <button type="button" id="chiudi-carrello" class="link">Chiudi</button>
             </div>
-        </div>
+            <div id="lista-elementi-carrello" class="modal-cart-items"></div>
+            <div class="riga"><span>Totale</span><span class="price" id="totale-modale-carrello">0,00€</span></div>
+            <button type="button" id="checkout-modal-btn" class="btn">Acquista ora</button>
+        </aside>
     </div>
-    
+
     <script src="../comune.js"></script>
+    <script src="../disegni.js"></script>
     <script src="../carrello-globale.js"></script>
     <script src="prodotti-script.js"></script>
 </body>

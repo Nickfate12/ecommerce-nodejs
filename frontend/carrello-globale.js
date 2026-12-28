@@ -17,6 +17,41 @@ modalCarrello.addEventListener('click', function(e) {
     }
 });
 
+function creaScheda(prodotto) {
+    const esaurito = prodotto.magazzino <= 0;
+    const card = document.createElement('article');
+    card.className = 'product-card';
+    card.innerHTML = `
+        ${fotoProdotto(prodotto.immagine)}
+        <h3>${escapeHTML(prodotto.nome)}</h3>
+        <p class="product-description">${escapeHTML(prodotto.descrizione)}</p>
+        <div class="riga">
+            <span class="price">${formattaPrezzo(prodotto.prezzo)}</span>
+            ${esaurito
+                ? '<span class="stato stato-annullato">Esaurito</span>'
+                : `<button type="button" class="btn btn-tondo btn-carrello" aria-label="Aggiungi ${escapeHTML(prodotto.nome)} al carrello">+</button>`}
+        </div>
+    `;
+    card.querySelector('.btn-carrello')?.addEventListener('click', () => aggiungiAlCarrello(prodotto.id, prodotto.nome));
+    return card;
+}
+
+async function leggiCarrello() {
+    const response = await fetch('http://localhost:3000/api/carrello', { headers: intestazioniAuth() });
+    if (!response.ok) throw new Error("Impossibile recuperare il carrello");
+    return response.json();
+}
+
+function mostraConteggio(quanti) {
+    document.getElementById('conteggio-carrello').textContent = quanti || '';
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') modalCarrello.classList.remove('open');
+});
+
+leggiCarrello().then(elementi => mostraConteggio(elementi.length)).catch(() => {});
+
 async function aggiungiAlCarrello(idProdotto, nome) {
     try {
         const response = await fetch('http://localhost:3000/api/carrello', {
@@ -28,6 +63,7 @@ async function aggiungiAlCarrello(idProdotto, nome) {
 
         if (data.success) {
             mostraNotifica(`${nome} aggiunto al carrello!`);
+            mostraConteggio((await leggiCarrello()).length);
         } else {
             mostraNotifica(data.error || "Errore nel carrello", "errore");
         }
@@ -39,24 +75,24 @@ async function aggiungiAlCarrello(idProdotto, nome) {
 
 async function aggiornaVisualizzaCarrelloModal() {
     try {
-        const response = await fetch('http://localhost:3000/api/carrello', { headers: intestazioniAuth() });
-        if (!response.ok) throw new Error("Impossibile recuperare il carrello");
-        const elementi = await response.json();
+        const elementi = await leggiCarrello();
+        mostraConteggio(elementi.length);
 
         contenitoreElementiCarrello.innerHTML = "";
         if (elementi.length === 0) {
-            contenitoreElementiCarrello.innerHTML = `<p style="color: #aaa; text-align: center; padding: 20px;">Il carrello è vuoto.</p>`;
+            contenitoreElementiCarrello.innerHTML = `<p>Il carrello è vuoto.</p>`;
         }
 
         elementi.forEach(item => {
             const riga = document.createElement('div');
-            riga.style.cssText = "display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; background: #2b2b2b; padding: 10px; border-radius: 6px;";
+            riga.className = 'voce';
             riga.innerHTML = `
+                ${fotoProdotto(item.immagine)}
                 <div>
-                    <strong style="color: #fff;">${escapeHTML(item.nome)}</strong><br>
-                    <span style="color: #00cc66; font-size: 13px;">${formattaPrezzo(item.prezzo)}</span>
+                    <strong>${escapeHTML(item.nome)}</strong><br>
+                    <button type="button" class="link">Rimuovi</button>
                 </div>
-                <button class="btn-rimuovi-elemento-carrello" style="background: none; border: 0; color: #dc3545; cursor: pointer; font-size: 14px;">Rimuovi</button>
+                <span>${formattaPrezzo(item.prezzo)}</span>
             `;
             riga.querySelector('button').addEventListener('click', () => rimuoviDalCarrello(item.idProdotto));
             contenitoreElementiCarrello.appendChild(riga);
@@ -103,6 +139,7 @@ document.getElementById('checkout-modal-btn').addEventListener('click', async fu
         if (data.success) {
             modalCarrello.classList.remove('open');
             mostraNotifica("Ordine effettuato con successo!");
+            mostraConteggio(0);
             if (typeof caricaCronologiaOrdini === "function") caricaCronologiaOrdini();
             if (typeof caricaProdotti === "function") caricaProdotti();
         } else {

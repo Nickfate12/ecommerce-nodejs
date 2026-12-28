@@ -31,7 +31,7 @@ function formattaPrezzo(prezzo) {
 }
 
 function mostraNotifica(messaggio, tipo = "successo") {
-    let container = document.getElementById('notifica-container') || document.querySelector('.toast-container');
+    let container = document.querySelector('.toast-container');
     if (!container) {
         container = document.createElement('div');
         container.className = 'toast-container';
@@ -60,7 +60,7 @@ function avviaSessione() {
     const utente = JSON.parse(datiSessione);
     const userDisplay = document.getElementById('user-display');
     userDisplay.innerText = utente.username;
-    userDisplay.classList.add(utente.isAdmin ? "colore-admin" : "colore-cliente");
+    if (utente.isAdmin) userDisplay.classList.add("colore-admin");
 
     const navLinks = document.querySelector('.nav-links');
     if (utente.isAdmin && !navLinks.querySelector('a[href$="admin.html"]')) {

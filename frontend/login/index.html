@@ -1,21 +1,35 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-    <link rel="stylesheet" href="../style.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login</title>
+    <title>Accedi | banco.</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../style.css">
+    <script src="../tema.js"></script>
 </head>
 <body class="auth-body">
-    <div id="box-login">
-        <h1 >LOGIN</h1>
-        <label class="scritte" for="email">Inserisci E-Mail</label>
-        <input class="input" id="email" placeholder="E-Mail" type="email">
-        <label class="scritte" for="password">Inserisci Password</label>
-        <input class="input" id="password" placeholder="Password" type="password">
-        <button id="login-btn">Accedi</button>
-        <p id="registrazione">Non hai un account? <a href="../registrazione/registrazione.html">Registrati</a></p>
+    <div class="auth-figura">
+        <span class="logo">banco.</span>
+        <div id="figura-accesso"></div>
+        <h2>Tutto quello che sta bene sulla tua scrivania</h2>
     </div>
+    <main class="auth-pannello">
+        <button type="button" class="btn btn-secondario btn-tondo btn-piccolo btn-tema"></button>
+        <form class="auth-box" id="box-login" novalidate>
+            <h1>Accedi</h1>
+            <label class="campo" for="email">Email
+                <input class="input" id="email" type="email" autocomplete="email">
+            </label>
+            <label class="campo" for="password">Password
+                <input class="input" id="password" type="password" autocomplete="current-password">
+            </label>
+            <button type="submit" id="login-btn" class="btn">Accedi</button>
+            <p>Non hai un account? <a href="../registrazione/registrazione.html">Registrati</a></p>
+        </form>
+    </main>
+    <script src="../disegni.js"></script>
+    <script>document.getElementById('figura-accesso').innerHTML = fotoProdotto('tastiera');</script>
     <script src="login-script.js"></script>
 </body>
 </html>

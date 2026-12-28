@@ -2,7 +2,8 @@ const utenteCorrente = avviaSessione();
 const inEvidenza = document.getElementById('prodotti-in-evidenza');
 
 if (utenteCorrente) {
-    document.getElementById('saluto-utente').innerText = `Benvenuto, ${utenteCorrente.username}`;
+    document.getElementById('saluto-utente').innerText = `Ciao, ${utenteCorrente.username}!`;
+    document.getElementById('hero-figura').innerHTML = fotoProdotto('tastiera');
     caricaProdotti();
 }
 
@@ -13,16 +14,7 @@ async function caricaProdotti() {
         const prodotti = await response.json();
 
         inEvidenza.innerHTML = "";
-        prodotti.slice(0, 3).forEach(prodotto => {
-            const card = document.createElement('div');
-            card.className = 'product-card';
-            card.innerHTML = `
-                <div class="product-image-placeholder">Immagine Prodotto</div>
-                <h3>${escapeHTML(prodotto.nome)}</h3>
-                <p class="price">${formattaPrezzo(prodotto.prezzo)}</p>
-            `;
-            inEvidenza.appendChild(card);
-        });
+        prodotti.slice(0, 4).forEach(prodotto => inEvidenza.appendChild(creaScheda(prodotto)));
     } catch (error) {
         console.error("Errore durante il recupero dei prodotti:", error);
         mostraNotifica("Impossibile caricare i prodotti dal server.", "errore");

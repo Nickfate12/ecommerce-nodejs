@@ -123,3 +123,13 @@ test('l\'ordine manuale rispetta email e stato scelti e salva i prodotti come og
     assert.strictEqual(ordine.stato, 'Spedito');
     assert.deepStrictEqual(ordine.prodotti, [{ nome: 'Mouse' }]);
 });
+
+test('il prodotto salva l\'immagine scelta e rifiuta valori sconosciuti', async () => {
+    const base = { nome: 'Cuffie', prezzo: 10, descrizione: 'x', magazzino: 1 };
+    const scelta = await richiesta('POST', '/api/prodotti', admin, { ...base, immagine: 'cuffie' });
+    assert.strictEqual(scelta.dati.prodotto.immagine, 'cuffie');
+
+    const id = scelta.dati.prodotto.id;
+    const cambiata = await richiesta('PUT', `/api/prodotti/${id}`, admin, { immagine: '"><script>' });
+    assert.strictEqual(cambiata.dati.prodotto.immagine, 'generico');
+});

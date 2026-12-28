@@ -1,784 +1,206 @@
-/* ==========================================================================
-   1. STILI BASE COMUNI (Reset, Body e Utility)
-   ========================================================================== */
+:root {
+    --bg: #f3f5f8;
+    --carta: #ffffff;
+    --ink: #131a2b;
+    --muto: #5d6679;
+    --linea: #dde2ea;
+    --acc: #2447f9;
+    --su-acc: #ffffff;
+    --bordo: #131a2b;
+    --ok: #137a4b;
+    --errore: #c42b3a;
+    --gomma: #2b2f3a;
+    --gomma-chiara: #565c6e;
+    --t-tastiera: #dfe6ff;
+    --t-mouse: #ffe3d6;
+    --t-cuffie: #d8f3e4;
+    --t-cassa: #fff0b8;
+    --t-generico: #e8eaf0;
+    color-scheme: light;
+}
+
+:root[data-tema="scuro"] {
+    --bg: #10141f;
+    --carta: #1a2030;
+    --ink: #eef1f8;
+    --muto: #9aa4ba;
+    --linea: #2c3447;
+    --acc: #8a9dff;
+    --su-acc: #0c1230;
+    --bordo: #dfe4f2;
+    --ok: #5fd49b;
+    --errore: #ff8a94;
+    --gomma: #5a6482;
+    --gomma-chiara: #8089a5;
+    --t-tastiera: #252e55;
+    --t-mouse: #46302b;
+    --t-cuffie: #1f3d34;
+    --t-cassa: #433a1c;
+    --t-generico: #293044;
+    color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
 body {
-    margin: 0;
-    padding: 0;
-    font-family: Arial, Helvetica, sans-serif;
-    background-color: #2b2b2b;
-    color: white;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    line-height: 1.5;
     min-height: 100vh;
 }
 
-/* Classi dinamiche per il colore dell'utente (Admin / Cliente) */
-.colore-admin {
-    color: #ffcc00 !important;
-}
+a { color: var(--acc); }
+h1, h2, h3 { line-height: 1.1; letter-spacing: -.02em; }
+svg { display: block; width: 100%; height: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
 
-.colore-cliente {
-    color: #00cc66 !important;
-}
+.contenitore { width: min(1160px, 100% - 40px); margin: 0 auto; }
 
+/* Barra di navigazione */
+.navbar .contenitore { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 28px; padding: 18px 0; }
+.logo { font-size: 26px; font-weight: 800; color: var(--ink); text-decoration: none; letter-spacing: -.03em; }
+.nav-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-right: auto; }
+.nav-links a { color: var(--muto); text-decoration: none; font-weight: 600; }
+.nav-links a:hover, .nav-links a.active { color: var(--ink); }
+.nav-links a.active { border-bottom: 3px solid var(--acc); }
+.nav-user-zone { display: flex; align-items: center; gap: 12px; }
+#user-display { font-weight: 600; }
+#conteggio-carrello:not(:empty) { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 6px; border-radius: 99px; background: var(--acc); color: var(--su-acc); font-size: 13px; text-align: center; }
 
-/* ==========================================================================
-   2. INTERFACCIA UTENTE COMUNE (Navbar, Hero e Contenuto)
-   ========================================================================== */
-/* Navbar in alto fissa */
-.navbar {
-    background-color: #1e1f22;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    z-index: 1000;
-}
-
-.nav-container {
-    display: flex;
-    justify-content: space-between;
+/* Pulsanti */
+.btn {
+    display: inline-flex;
     align-items: center;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 15px 20px;
-}
-
-.nav-links a {
-    color: #aaaaaa;
+    justify-content: center;
+    gap: 6px;
+    padding: 11px 22px;
+    border: 2px solid var(--bordo);
+    border-radius: 99px;
+    background: var(--acc);
+    color: var(--su-acc);
+    font-weight: 700;
     text-decoration: none;
-    font-size: 18px;
-    margin-right: 25px;
-    font-weight: bold;
-    transition: color 0.2s;
-}
-
-.nav-links a:hover, .nav-links a.active {
-    color: #00cc66;
-}
-
-.nav-user-zone {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-}
-
-#user-display {
-    font-size: 16px;
-    font-weight: bold;
-}
-
-#logout-btn {
-    font-weight: bold;
-    border: 0px;
-    border-radius: 5px;
-    background-color: #ff4444;
-    color: white;
-    padding: 6px 12px;
     cursor: pointer;
-    font-size: 14px;
-    transition: background 0.2s;
+    box-shadow: 4px 4px 0 var(--bordo);
+    transition: transform .1s, box-shadow .1s;
 }
+.btn:hover { transform: translate(1px, 1px); box-shadow: 3px 3px 0 var(--bordo); }
+.btn:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--bordo); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-secondario { background: var(--carta); color: var(--ink); }
+.btn-pericolo { background: var(--carta); color: var(--errore); }
+.btn-piccolo { padding: 6px 14px; font-size: 14px; box-shadow: 3px 3px 0 var(--bordo); }
+.btn-tondo { width: 42px; height: 42px; padding: 0; font-size: 22px; flex: none; }
 
-#logout-btn:hover {
-    background-color: #cc3333;
-}
+/* Hero e catalogo */
+.hero { display: grid; grid-template-columns: 1fr 1.15fr; gap: 24px; align-items: stretch; margin-top: 8px; }
+.hero-testo { align-self: center; padding: 32px 0; }
+.hero h1 { font-size: clamp(38px, 6vw, 72px); font-weight: 800; letter-spacing: -.035em; line-height: 1; }
+.hero p { margin: 20px 0 30px; color: var(--muto); font-size: 18px; max-width: 42ch; }
+.hero-figura { display: grid; align-items: center; padding: 48px; border-radius: 28px; background: var(--t-tastiera); }
 
-/* Spaziatura per non far finire il contenuto sotto la Navbar */
-.main-content {
-    padding-top: 60px;
-}
+.titolo-pagina { font-size: clamp(32px, 4vw, 46px); font-weight: 800; margin: 24px 0; }
+.titolo-sezione { font-size: 28px; margin: 56px 0 20px; }
+main { padding-bottom: 80px; }
 
-/* Intestazione grandi sezioni (Hero) */
-.hero-section {
-    background-color: #1e1f22;
-    padding: 80px 20px;
-    text-align: center;
-    border-bottom: 1px solid #3b3b3b;
-}
+.products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+.product-card { display: flex; flex-direction: column; padding: 10px 10px 18px; border-radius: 26px; background: var(--carta); border: 1px solid var(--linea); }
+.foto { aspect-ratio: 4 / 3; display: grid; place-items: center; padding: 22px; border-radius: 18px; }
+.foto svg { max-width: 260px; }
+.t-tastiera { background: var(--t-tastiera); }
+.t-mouse { background: var(--t-mouse); }
+.t-cuffie { background: var(--t-cuffie); }
+.t-cassa { background: var(--t-cassa); }
+.t-generico { background: var(--t-generico); }
+.product-card h3 { font-size: 19px; margin: 16px 8px 0; }
+.product-description { flex: 1; margin: 6px 8px 14px; color: var(--muto); font-size: 14px; }
+.riga { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.product-card .riga { padding: 0 8px; }
+.price { font-size: 22px; font-weight: 700; }
+.azioni-admin { display: flex; gap: 12px; margin: 16px 8px 0; }
+.azioni-admin .btn { flex: 1; }
 
-.hero-text-box {
-    max-width: 600px;
-    margin: 0 auto;
-}
+/* Carrello laterale */
+.modal-overlay { position: fixed; inset: 0; z-index: 20; background: #0008; visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s; }
+.modal-overlay.open { visibility: visible; opacity: 1; }
+.modal-content { position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100%); display: flex; flex-direction: column; padding: 26px; background: var(--carta); transform: translateX(100%); transition: transform .3s; }
+.open .modal-content { transform: none; }
+.modal-cart-items { flex: 1; overflow: auto; margin: 20px 0; }
+.voce { display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--linea); }
+.voce .foto { padding: 6px; border-radius: 12px; }
+.modal-cart-items > p { padding: 40px 0; text-align: center; color: var(--muto); }
+.link { border: 0; background: none; color: var(--muto); text-decoration: underline; cursor: pointer; font-size: 14px; }
+.modal-content > .btn { margin-top: 18px; }
 
-.hero-section h1 {
-    font-size: 42px;
-    margin: 0 0 15px 0;
-}
+/* Ordini */
+.ordine { margin-bottom: 18px; padding: 22px; border-radius: 22px; background: var(--carta); border: 1px solid var(--linea); }
+.ordine ul { list-style: none; margin: 14px 0; }
+.ordine li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--linea); }
+.ordine small { color: var(--muto); }
+.stato { padding: 5px 14px; border-radius: 99px; background: var(--t-cassa); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.stato-spedito { background: var(--t-tastiera); }
+.stato-consegnato { background: var(--t-cuffie); }
+.stato-annullato { background: var(--t-mouse); }
+.vuoto { padding: 60px 20px; text-align: center; color: var(--muto); }
 
-.hero-subtitle {
-    font-size: 18px;
-    color: #aaaaaa;
-    margin-bottom: 30px;
-}
-
-/* Bottone principale dello shop */
-.hero-btn {
-    display: inline-block;
-    background-color: #00cc66;
-    color: white;
-    text-decoration: none;
-    font-weight: bold;
-    font-size: 18px;
-    padding: 12px 30px;
-    border: 0;
-    border-radius: 30px;
-    transition: transform 0.2s, background-color 0.2s;
-    cursor: pointer;
-}
-
-.hero-btn:hover {
-    background-color: #00994c;
-}
-
-.hero-text-box .hero-btn:hover {
-    transform: scale(1.05);
-}
-
-
-/* ==========================================================================
-   3. STRUTTURA DEL CATALOGO E GRIGLIA PRODOTTI
-   ========================================================================== */
-.featured-section {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 5px 20px 60px 20px;
-}
-
-.section-title {
-    font-size: 28px;
-    margin-bottom: 30px;
-    border-left: 5px solid #00cc66;
-    padding-left: 10px;
-}
-
-.products-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 30px;
-}
-
-.product-card {
-    background-color: #1e1f22;
-    border-radius: 15px;
-    padding: 20px;
-    text-align: center;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-    transition: transform 0.2s;
-}
-
-.product-card:hover {
-    transform: translateY(-5px);
-}
-
-.product-image-placeholder {
-    background-color: #2b2b2b;
-    height: 200px;
-    border-radius: 10px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    color: #666;
-    font-weight: bold;
-    margin-bottom: 15px;
-}
-
-.product-card h3 {
-    margin: 10px 0;
-    font-size: 20px;
-}
-
-.price {
-    font-size: 18px;
-    color: #00cc66;
-    font-weight: bold;
-    margin: 0;
-}
-
-
-/* ==========================================================================
-   4. AUTENTICAZIONE (Pagine Login e Registrazione)
-   ========================================================================== */
-/* Centratura specifica delle schede di autenticazione */
-.auth-body {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column;
-}
-
-/* Centratura specifica delle schede di autenticazione */
-.auth-body {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-direction: column;
-    min-height: 100vh;
-    margin: 0;
-    box-sizing: border-box;
-}
-
-/* Stringiamo i box in modo che non sparino a tutto schermo */
-#box-login, #box-registrazione {
-    display: flex;
-    flex-direction: column;
-    border-radius: 20px;
-    box-shadow: 0 0 10px 0 black;
-    padding: 25px;
-    background-color: #1e1f22;
+/* Moduli */
+.input, .admin-input, .campo input, .campo select, .campo textarea, .admin-table select {
     width: 100%;
-    max-width: 400px; /* 👈 Blocca la larghezza massima a una dimensione da schedina */
-    box-sizing: border-box;
-}
-
-/* Sistemiamo anche la larghezza degli input all'interno */
-#box-login .input, #box-registrazione .input {
-    width: 100%;
-    box-sizing: border-box;
-}
-
-#box-login, #box-registrazione {
-    display: flex;
-    flex-direction: column;
-    border-radius: 20px;
-    box-shadow: 0 0 10px 0 black;
-    padding: 25px;
-    background-color: #1e1f22;
-}
-
-#login-btn, #registrazione-btn {
-    font-weight: bold;
-    border: 0px;
-    border-radius: 5px;
-    background-color: #00cc66;
-    padding: 5px;
-    cursor: pointer;
-    font-size: 25px;
-}
-
-.input {
-    border: 2px solid white;
-    border-radius: 2px;
-    padding: 5px;
-    font-size: 18px;
-    margin-bottom: 20px;
-}
-
-.scritte {
-    font-size: 20px;
-}
-
-.auth-title {
-    text-align: center;
-    margin-top: 0;
-}
-
-#registrazione, #login {
-    margin-bottom: 0px;
-}
-
-#registrazione a, #login a {
-    text-decoration: none;
-    color: lightblue;
-}
-
-#registrazione a:hover, #login a:hover {
-    color: lightcyan;
-}
-
-
-/* ==========================================================================
-   5. PAGINA CARRELLO SHOPPING
-   ========================================================================== */
-.cart-container {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 30px;
-    margin-top: 20px;
-}
-
-.cart-table-wrapper {
-    flex: 2;
-    min-width: 300px;
-    background: #1e1e1e;
-    border-radius: 8px;
-    padding: 20px;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-}
-
-.cart-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-}
-
-.cart-table th, .cart-table td {
-    padding: 12px 15px;
-    border-bottom: 1px solid #333;
-}
-
-.cart-table th {
-    color: #00cc66;
-    font-weight: 600;
-    text-transform: uppercase;
-    font-size: 13px;
-}
-
-.cart-table td {
-    color: #fff;
-}
-
-.btn-remove {
-    background: transparent;
-    border: 1px solid #ff3333;
-    color: #ff3333;
-    padding: 5px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 12px;
-    transition: all 0.2s ease;
-}
-
-.btn-remove:hover {
-    background: #ff3333;
-    color: #fff;
-}
-
-.cart-summary {
-    flex: 1;
-    min-width: 250px;
-    background: #1e1e1e;
-    border-radius: 8px;
-    padding: 20px;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-    height: fit-content;
-}
-
-.cart-summary h3 {
-    color: #fff;
-    margin-top: 0;
-    border-bottom: 1px solid #333;
-    padding-bottom: 10px;
-}
-
-.summary-row {
-    display: flex;
-    justify-content: space-between;
-    margin: 15px 0;
-    color: #aaa;
-}
-
-.total-row {
-    color: #fff;
-    font-weight: bold;
-    font-size: 18px;
-    border-top: 1px dashed #333;
-    padding-top: 15px;
-}
-
-.total-row #totale-carrello {
-    color: #00cc66;
-}
-
-#checkout-btn {
-    width: 100%; 
-    margin-top: 20px; 
-    box-sizing: border-box;
-    border: 0;
-    cursor: pointer;
-}
-
-
-/* ==========================================================================
-   6. SISTEMA NOTIFICHE TOAST DINAMICHE
-   ========================================================================== */
-.toast-container {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    z-index: 9999;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.toast {
-    background: #1e1f22;
-    color: #fff;
-    padding: 15px 25px;
-    border-radius: 6px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-    display: flex;
-    align-items: center;
-    font-size: 14px;
-    min-width: 250px;
-    border-left: 4px solid #00cc66;
-    transform: translateX(120%);
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease;
-    opacity: 0;
-}
-
-.toast.mostra {
-    transform: translateX(0);
-    opacity: 1;
-}
-
-.toast.successo { border-left-color: #00cc66; }
-.toast.errore { border-left-color: #ff4444; }
-.toast.info { border-left-color: #ffcc00; }
-
-/* ==========================================================================
-   7. STRUTTURA MODALE CARRELLO (POP-UP)
-   ========================================================================== */
-.modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.7);
-    z-index: 2000;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
-}
-
-/* Quando il modale è attivo cambia stato */
-.modal-overlay.open {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-/* La vera e propria finestra del carrello */
-.modal-content {
-    background-color: #1e1f22;
-    border: 1px solid #333;
+    padding: 11px 14px;
+    border: 2px solid var(--linea);
     border-radius: 12px;
-    width: 90%;
-    max-width: 600px;
-    padding: 25px;
-    box-shadow: 0 5px 20px rgba(0,0,0,0.8);
-    position: relative;
-    transform: translateY(-50px);
-    transition: transform 0.3s ease;
+    background: var(--bg);
+}
+.campo { display: block; margin-bottom: 16px; font-weight: 600; font-size: 14px; }
+.campo > * { display: block; margin-top: 6px; font-weight: 400; font-size: 16px; }
+
+/* Login e registrazione */
+.auth-body { display: grid; grid-template-columns: 1.1fr 1fr; }
+.auth-figura { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 40px 56px; background: var(--t-tastiera); }
+.auth-figura h2 { font-size: clamp(32px, 4vw, 54px); font-weight: 800; max-width: 12ch; }
+.auth-pannello { display: flex; flex-direction: column; padding: 24px 40px; }
+.auth-pannello > .btn-tema { align-self: flex-end; }
+.auth-box { width: min(380px, 100%); margin: auto; }
+.auth-box h1 { font-size: 40px; font-weight: 800; margin-bottom: 28px; }
+.auth-box .btn { width: 100%; margin-top: 8px; }
+.auth-box > p { margin-top: 22px; text-align: center; color: var(--muto); }
+
+/* Pannello admin */
+.schede-admin { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 28px; }
+.schede-admin .btn { background: var(--carta); color: var(--ink); }
+.schede-admin .btn.attivo { background: var(--acc); color: var(--su-acc); }
+.admin-section { margin-bottom: 24px; padding: 24px; border-radius: 22px; background: var(--carta); border: 1px solid var(--linea); }
+.admin-section h3 { margin-bottom: 18px; font-size: 21px; }
+.griglia-campi { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 16px; }
+.table-wrapper { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; text-align: left; }
+.admin-table th, .admin-table td { padding: 12px 10px; border-bottom: 1px solid var(--linea); vertical-align: middle; }
+.admin-table th { color: var(--muto); font-size: 14px; }
+.admin-table small { color: var(--muto); }
+.admin-table .foto { width: 72px; padding: 6px; border-radius: 10px; }
+.admin-table select { min-width: 160px; }
+.azioni { display: flex; gap: 12px; padding-bottom: 4px; }
+.form-actions-utenti { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-top: 16px; }
+.colore-admin { color: var(--acc); }
+
+/* Notifiche */
+.toast-container { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: flex; flex-direction: column; gap: 10px; }
+.toast { padding: 14px 20px; border: 2px solid var(--bordo); border-left: 10px solid var(--ok); border-radius: 14px; background: var(--carta); font-weight: 600; transform: translateX(130%); transition: transform .3s; }
+.toast.mostra { transform: none; }
+.toast.errore { border-left-color: var(--errore); }
+.messaggio { min-height: 24px; margin-top: 16px; text-align: center; font-weight: 600; color: var(--errore); }
+.messaggio.ok { color: var(--ok); }
+
+@media (max-width: 860px) {
+    .hero, .auth-body { grid-template-columns: 1fr; }
+    .hero-figura { padding: 28px; }
+    .auth-figura { display: none; }
+    .nav-links { order: 3; width: 100%; }
+    .nav-user-zone { margin-left: auto; }
 }
 
-.modal-overlay.open .modal-content {
-    transform: translateY(0);
-}
-
-/* Il bottone a X per chiudere */
-.modal-close {
-    position: absolute;
-    top: 15px;
-    right: 20px;
-    font-size: 24px;
-    color: #aaa;
-    cursor: pointer;
-    background: none;
-    border: 0;
-}
-.modal-close:hover {
-    color: #fff;
-}
-
-/* Tabella o lista interna dei prodotti */
-.modal-cart-items {
-    max-height: 300px;
-    overflow-y: auto;
-    margin-top: 20px;
-    border-bottom: 1px solid #333;
-    padding-bottom: 15px;
-}
-
-/* ==========================================================================
-   8. PANNELLO AMMINISTRATORE (ADMIN)
-   ========================================================================== */
-.admin-container {
-    max-width: 800px;
-    margin: 40px auto;
-    padding: 0 20px;
-}
-
-.admin-title {
-    color: #ffcc00;
-    margin-bottom: 20px;
-}
-
-.admin-section {
-    background-color: #1e1f22;
-    padding: 25px;
-    border-radius: 10px;
-    border: 1px solid #333;
-    margin-bottom: 40px;
-}
-
-.border-giallo {
-    border: 1px solid #ffcc00;
-}
-
-.admin-section h3 {
-    color: #fff;
-    margin-top: 0;
-    margin-bottom: 20px;
-}
-
-.form-group {
-    margin-bottom: 15px;
-}
-
-.form-group label {
-    display: block;
-    color: #aaa;
-    margin-bottom: 5px;
-}
-
-.form-group input,
-.form-group textarea {
-    width: 100%;
-    padding: 10px;
-    background: #2b2b2b;
-    border: 1px solid #444;
-    color: #fff;
-    border-radius: 5px;
-    box-sizing: border-box;
-}
-
-.form-group textarea {
-    resize: vertical;
-}
-
-.table-wrapper {
-    overflow-x: auto;
-}
-
-.admin-table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-    color: #fff;
-}
-
-.admin-table th {
-    padding: 10px;
-    border-bottom: 2px solid #444;
-    color: #ffcc00;
-}
-
-.admin-table td {
-    padding: 12px;
-}
-
-.admin-table tr {
-    border-bottom: 1px solid #333;
-}
-
-#submit-btn {
-    background-color: #ffcc00; 
-    color: #000; 
-    font-weight: bold; 
-    width: 100%; 
-    padding: 12px; 
-    border: 0; 
-    border-radius: 5px; 
-    cursor: pointer; 
-    margin-top: 10px;
-}
-
-.stato-ordine {
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-weight: bold;
-    background: #333;
-    white-space: nowrap; /* << Fissa il testo su un'unica riga! */
-}
-
-
-/* ==========================================================================
-   >>>>>>> STILI PER LE SEZIONI COLLASSABILI (ACCORDION) <<<<<<<
-   ========================================================================== */
-
-/* Il contenitore di ogni singola macro-sezione (Prodotti o Ordini) */
-.accordion-section {
-    background-color: #1a1a1a;
-    border: 1px solid #333;
-    border-radius: 8px;
-    margin-bottom: 20px;
-    overflow: hidden; /* Evita che il contenuto esca dai bordi arrotondati */
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-}
-
-/* Il bottone principale che fa da interruttore */
-.accordion-btn {
-    width: 100%;
-    background-color: #262626;
-    color: #ffffff;
-    padding: 18px 25px;
-    border: none;
-    text-align: left;
-    font-size: 1.15rem;
-    font-weight: bold;
-    letter-spacing: 1px;
-    cursor: pointer;
-    display: flex;
-    justify-content: space-between; /* Spinge il testo a sinistra e la freccia a destra */
-    align-items: center;
-    transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-/* Effetto al passaggio del mouse sul bottone */
-.accordion-btn:hover {
-    background-color: #333333;
-    color: #ffcc00; /* Il testo diventa giallo al passaggio */
-}
-
-/* Quando la sezione è aperta, diamo una sfumatura diversa al bottone */
-.accordion-btn.attivo {
-    background-color: #2d2d2d;
-    border-bottom: 1px solid #ffcc00; /* Sottile linea gialla di separazione quando è aperto */
-    color: #ffcc00;
-}
-
-/* Lo stile per la freccetta a destra (▼ o ▲) */
-.accordion-btn .freccia {
-    font-size: 1rem;
-    color: #ffcc00; /* Freccia rigorosamente gialla */
-    transition: transform 0.2s ease;
-}
-
-/* Il contenitore interno che racchiude i form e le tabelle */
-.accordion-content {
-    /* display: none; */
-    padding: 25px;
-    background-color: #141414;
-    animation: sfumaturaCascata 0.3s ease-out; /* Una leggera animazione di comparsa */
-}
-
-/* Piccola animazione fluida per l'apparizione a cascata */
-@keyframes sfumaturaCascata {
-    from {
-        opacity: 0;
-        transform: translateY(-8px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-/* ==========================================================================
-   SEZIONE GESTIONE UTENTI ADMIN
-   ========================================================================== */
-.form-utente-container {
-    background-color: #222222;
-    padding: 20px;
-    border-radius: 6px;
-    border: 1px solid #333;
-    margin-bottom: 20px;
-}
-
-.form-group-orizzontale {
-    display: flex;
-    gap: 15px;
-    margin-bottom: 15px;
-}
-
-.form-group-orizzontale .admin-input {
-    flex: 1;
-}
-
-.form-actions-utenti {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 15px;
-}
-
-.checkbox-admin-label {
-    font-size: 0.95rem;
-    color: #ffcc00;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.btn-group-utenti {
-    display: flex;
-    gap: 10px;
-}
-
-.btn-group-utenti .hero-btn {
-    padding: 10px 20px;
-    font-size: 0.9rem;
-    margin: 0;
-}
-
-.btn-salva {
-    background-color: #ffcc00;
-    color: #000;
-}
-
-.btn-annulla {
-    background-color: #555555;
-    color: #fff;
-}
-
-.btn-annulla:hover {
-    background-color: #777777;
-}
-
-/* Pulsanti interni alla tabella utenti */
-.btn-tabella {
-    padding: 6px 12px;
-    border: none;
-    border-radius: 4px;
-    font-weight: bold;
-    cursor: pointer;
-    font-size: 0.85rem;
-    transition: background 0.2s;
-}
-
-.btn-modifica-ut {
-    background-color: #e67e22;
-    color: white;
-    margin-right: 5px;
-}
-
-.btn-modifica-ut:hover {
-    background-color: #d35400;
-}
-
-.btn-elimina-ut {
-    background-color: #c0392b;
-    color: white;
-}
-
-.btn-elimina-ut:hover {
-    background-color: #962d22;
-}
-
-/* --- FIX INPUT UTENTI ADMIN --- */
-.form-group-orizzontale .admin-input {
-    background-color: #1e1f22;
-    border: 1px solid #ffcc00;
-    color: #ffffff;
-    padding: 10px;
-    font-size: 0.95rem;
-    border-radius: 4px;
-    outline: none;
-}
-
-.form-group-orizzontale .admin-input:focus {
-    box-shadow: 0 0 5px #ffcc00;
-}
-
-/* Margini interni per allineare le celle della tabella utenti a quelle degli ordini */
-.admin-table td {
-    padding: 12px 10px;
-    vertical-align: middle;
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
 }

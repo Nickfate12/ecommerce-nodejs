@@ -1,20 +1,16 @@
 const inputEmail = document.getElementById('email');
 const inputPsw = document.getElementById('password');
-const btnLogin = document.getElementById('login-btn');
 const boxLogin = document.getElementById('box-login');
 
 const msgErrore = document.createElement('p');
-msgErrore.style.color = 'red';
-msgErrore.style.fontWeight = 'bold';
-msgErrore.style.textAlign = 'center';
-msgErrore.style.marginTop = '10px';
+msgErrore.className = 'messaggio';
 boxLogin.appendChild(msgErrore);
 
 async function gestisciLogin() {
     const emailScritta = inputEmail.value.trim();
     const pswScritta = inputPsw.value.trim();
 
-    msgErrore.style.color = 'red';
+    msgErrore.classList.remove('ok');
 
     if (emailScritta === "" || pswScritta === "") {
         msgErrore.innerText = "Inserisci tutti i dati!";
@@ -36,7 +32,7 @@ async function gestisciLogin() {
         const data = await response.json();
 
         if (data.success) {
-            msgErrore.style.color = 'green';
+            msgErrore.classList.add('ok');
             msgErrore.innerText = "Accesso eseguito.";
 
             localStorage.setItem("utenteLoggato", JSON.stringify(data.utente));
@@ -54,4 +50,7 @@ async function gestisciLogin() {
     }
 }
 
-btnLogin.addEventListener('click', gestisciLogin);
+document.getElementById('box-login').addEventListener('submit', e => {
+    e.preventDefault();
+    gestisciLogin();
+});

@@ -2,13 +2,9 @@ const inputNome = document.getElementById('nomeUtente');
 const inputEmail = document.getElementById('email');
 const inputPsw = document.getElementById('password');
 const inputPswConfirm = document.getElementById('passwordConfirm');
-const btnSignUp = document.getElementById('registrazione-btn');
 const boxSignUp = document.getElementById('box-registrazione');
 const msgErrore = document.createElement('p');
-msgErrore.style.color = 'red';
-msgErrore.style.fontWeight = 'bold'
-msgErrore.style.textAlign = 'center';
-msgErrore.style.marginTop = '10px';
+msgErrore.className = 'messaggio';
 boxSignUp.appendChild(msgErrore);
 
 async function gestisciSignUp() {
@@ -17,7 +13,7 @@ async function gestisciSignUp() {
     const pswScritta = inputPsw.value.trim();
     const pswScrittaConfirm = inputPswConfirm.value.trim();
 
-    msgErrore.style.color = 'red';
+    msgErrore.classList.remove('ok');
 
     if (nomeScritto === "" || emailScritta === "" || pswScritta === "" || pswScrittaConfirm === "") {
         msgErrore.innerText = "Inserisci tutti i dati!";
@@ -50,7 +46,7 @@ async function gestisciSignUp() {
         const data = await response.json();
 
         if (data.success) {
-            msgErrore.style.color = 'green';
+            msgErrore.classList.add('ok');
             msgErrore.innerText = "Registrazione completata!";
             console.log("Nuovo utente salvato nel server: ", nomeScritto);
 
@@ -63,14 +59,17 @@ async function gestisciSignUp() {
                 window.location.href = "../login/index.html";
             }, 2000);
         } else {
-            msgErrore.style.color = 'red';
+            msgErrore.classList.remove('ok');
             msgErrore.innerText = data.error || "Errore durante la registrazione.";
         }
     } catch (e) {
         console.error("Errore durante la registrazione: ", e);
-        msgErrore.style.color = 'red',
+        msgErrore.classList.remove('ok');
         msgErrore.innerText = "Impossibile connettersi al server back-end.";
     }
 }
 
-btnSignUp.addEventListener('click', gestisciSignUp);
+document.getElementById('box-registrazione').addEventListener('submit', e => {
+    e.preventDefault();
+    gestisciSignUp();
+});

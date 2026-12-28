@@ -5,36 +5,20 @@ function renderProdotti(prodotti) {
     catalogo.innerHTML = "";
 
     prodotti.forEach(prodotto => {
-        const esaurito = prodotto.magazzino <= 0;
-        const card = document.createElement('div');
-        card.className = 'product-card';
-        card.innerHTML = `
-            <div class="product-image-placeholder">Immagine Articolo</div>
-            <h3>${escapeHTML(prodotto.nome)}</h3>
-            <p class="product-description" style="color: #a0a0a0; font-size: 14px; margin: 10px 0; min-height: 30px;">
-                ${escapeHTML(prodotto.descrizione || "Nessuna descrizione disponibile.")}
-            </p>
-            <p class="price">${formattaPrezzo(prodotto.prezzo)}</p>
-            <div class="product-action" style="margin-top: 15px; display: flex; flex-direction: column; gap: 10px;">
-                <button class="hero-btn btn-carrello" style="font-size: 14px; padding: 8px 20px; width: 100%; border: 0; cursor: pointer;" ${esaurito ? 'disabled' : ''}>
-                    ${esaurito ? 'Esaurito' : 'Aggiungi al carrello'}
-                </button>
-            </div>
-        `;
-        card.querySelector('.btn-carrello').addEventListener('click', () => aggiungiAlCarrello(prodotto.id, prodotto.nome));
+        const card = creaScheda(prodotto);
 
         if (utenteCorrente.isAdmin) {
             const adminButtons = document.createElement('div');
-            adminButtons.style.cssText = "display: flex; gap: 10px;";
+            adminButtons.className = 'azioni-admin';
             adminButtons.innerHTML = `
-                <button class="hero-btn btn-modifica" style="background-color: #007bff; font-size: 13px; padding: 8px 12px; flex: 1; border: 0; cursor: pointer">Modifica</button>
-                <button class="hero-btn btn-elimina" style="background-color: #dc3545; font-size: 13px; padding: 8px 12px; flex: 1; border: 0; cursor: pointer">Elimina</button>
+                <button type="button" class="btn btn-secondario btn-piccolo btn-modifica">Modifica</button>
+                <button type="button" class="btn btn-pericolo btn-piccolo btn-elimina">Elimina</button>
             `;
             adminButtons.querySelector('.btn-modifica').addEventListener('click', () => {
                 window.location.href = `../admin/admin.html?modifica=${prodotto.id}`;
             });
             adminButtons.querySelector('.btn-elimina').addEventListener('click', () => eliminaProdotto(prodotto.id));
-            card.querySelector('.product-action').prepend(adminButtons);
+            card.appendChild(adminButtons);
         }
         catalogo.appendChild(card);
     });
